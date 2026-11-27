@@ -18,6 +18,7 @@ import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.ReviewLike;
 import com.example.sb15deokhugamteam1.entity.User;
+import com.example.sb15deokhugamteam1.exception.review.ReviewAlreadyExistsException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewForbiddenException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewNotFoundException;
 import com.example.sb15deokhugamteam1.repository.BookRepository;
@@ -62,6 +63,18 @@ class ReviewServiceTest {
     @InjectMocks
     private ReviewService reviewService;
 
+    /*
+     * DDL 기준 테스트 데이터
+     *
+     * users:
+     * - email UNIQUE
+     * - nickname 2~20자
+     * - password 최소 60자
+     *
+     * books:
+     * - ISBN은 13자리 형식
+     */
+
     private Book createBook() {
         return new Book(
                 "테스트 도서",
@@ -78,7 +91,7 @@ class ReviewServiceTest {
         return new User(
                 "test@test.com",
                 "테스트 사용자",
-                "password"
+                "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
         );
     }
 
@@ -102,7 +115,9 @@ class ReviewServiceTest {
         return review;
     }
 
+    // ===========================
     // 리뷰 생성
+    // ===========================
 
     @Test
     void create_도서가_존재하지_않으면_예외가_발생한다() {
@@ -194,8 +209,10 @@ class ReviewServiceTest {
         when(bookRepository.findByIdAndDeletedAtIsNull(bookId))
                 .thenReturn(Optional.of(book));
 
-        when(reviewRepository.existsByBook_IdAndUser_Id(bookId, userId))
-                .thenReturn(false);
+        when(reviewRepository.existsByBook_IdAndUser_IdAndDeletedAtIsNull(
+                bookId,
+                userId
+        )).thenReturn(false);
 
         when(reviewRepository.saveAndFlush(any(Review.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -209,7 +226,10 @@ class ReviewServiceTest {
         assertEquals("정말 재미있는 책입니다.", result.getContent());
         assertEquals(5, result.getRating());
 
-        verify(reviewRepository).existsByBook_IdAndUser_Id(bookId, userId);
+        verify(reviewRepository).existsByBook_IdAndUser_IdAndDeletedAtIsNull(
+                bookId,
+                userId
+        );
         verify(reviewRepository).saveAndFlush(any(Review.class));
         verify(bookRepository).increaseReview(bookId, 5);
     }
@@ -235,11 +255,13 @@ class ReviewServiceTest {
         when(bookRepository.findByIdAndDeletedAtIsNull(bookId))
                 .thenReturn(Optional.of(book));
 
-        when(reviewRepository.existsByBook_IdAndUser_Id(bookId, userId))
-                .thenReturn(true);
+        when(reviewRepository.existsByBook_IdAndUser_IdAndDeletedAtIsNull(
+                bookId,
+                userId
+        )).thenReturn(true);
 
         assertThrows(
-                IllegalStateException.class,
+                ReviewAlreadyExistsException.class,
                 () -> reviewService.create(userId, request)
         );
 
@@ -270,8 +292,10 @@ class ReviewServiceTest {
         when(bookRepository.findByIdAndDeletedAtIsNull(bookId))
                 .thenReturn(Optional.of(book));
 
-        when(reviewRepository.existsByBook_IdAndUser_Id(bookId, userId))
-                .thenReturn(false);
+        when(reviewRepository.existsByBook_IdAndUser_IdAndDeletedAtIsNull(
+                bookId,
+                userId
+        )).thenReturn(false);
 
         when(reviewRepository.saveAndFlush(any(Review.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -288,7 +312,9 @@ class ReviewServiceTest {
         verify(bookRepository).increaseReview(bookId, 5);
     }
 
+    // ===========================
     // 리뷰 수정
+    // ===========================
 
     @Test
     void update_존재하지_않는_리뷰면_예외가_발생한다() {
@@ -324,7 +350,6 @@ class ReviewServiceTest {
         Review review = new Review(book, user, "기존 리뷰", 4);
         ReviewUpdateRequest request = mock(ReviewUpdateRequest.class);
 
-        // 수정 요청이 비어 있지 않도록 설정
         when(request.getContent()).thenReturn("수정된 리뷰");
 
         when(reviewRepository.findByIdAndDeletedAtIsNull(reviewId))
@@ -353,7 +378,6 @@ class ReviewServiceTest {
         Review review = new Review(book, owner, "기존 리뷰", 4);
         ReviewUpdateRequest request = mock(ReviewUpdateRequest.class);
 
-        // 수정 요청이 비어 있지 않도록 설정
         when(request.getContent()).thenReturn("수정된 리뷰");
 
         when(reviewRepository.findByIdAndDeletedAtIsNull(reviewId))
@@ -531,7 +555,9 @@ class ReviewServiceTest {
         verifyNoInteractions(reviewLikeRepository);
     }
 
+    // ===========================
     // 리뷰 논리 삭제
+    // ===========================
 
     @Test
     void delete_존재하지_않는_리뷰면_예외가_발생한다() {
@@ -653,7 +679,9 @@ class ReviewServiceTest {
         verify(bookRepository).decreaseReview(book.getId(), 3);
     }
 
+    // ===========================
     // 리뷰 조회
+    // ===========================
 
     @Test
     void get_존재하지_않는_리뷰면_예외가_발생한다() {
@@ -757,7 +785,9 @@ class ReviewServiceTest {
         assertEquals("두 번째 리뷰", result.getContent().get(1).getContent());
     }
 
+    // ===========================
     // 리뷰 검색
+    // ===========================
 
     @Test
     void search_정상적으로_리뷰를_검색한다() {
@@ -885,10 +915,10 @@ class ReviewServiceTest {
                 5, Instant.parse("2026-11-20T10:00:00Z")
         );
 
-        ReviewLike reviewLike = new ReviewLike(
-                review,
-                createUser()
-        );
+        User liker = createUser();
+        ReflectionTestUtils.setField(liker, "id", requestUserId);
+
+        ReviewLike reviewLike = new ReviewLike(review, liker);
 
         List<Review> reviews = new ArrayList<>();
         reviews.add(review);
@@ -911,6 +941,11 @@ class ReviewServiceTest {
 
         assertEquals(1, response.size());
         assertTrue(response.content().get(0).isLikedByMe());
+
+        verify(reviewLikeRepository).findAllByUser_IdAndReview_IdIn(
+                requestUserId,
+                Set.of(review.getId())
+        );
     }
 
     @Test
@@ -1034,7 +1069,9 @@ class ReviewServiceTest {
         );
     }
 
+    // ===========================
     // 리뷰 좋아요
+    // ===========================
 
     @Test
     void toggleLike_정상적으로_좋아요를_등록한다() {
@@ -1043,6 +1080,8 @@ class ReviewServiceTest {
 
         Book book = createBook();
         User user = createUser();
+
+        ReflectionTestUtils.setField(user, "id", userId);
 
         Review review = new Review(book, user, "좋은 리뷰입니다.", 5);
 
@@ -1071,6 +1110,8 @@ class ReviewServiceTest {
 
         Book book = createBook();
         User user = createUser();
+
+        ReflectionTestUtils.setField(user, "id", userId);
 
         Review review = new Review(book, user, "좋은 리뷰입니다.", 5);
         review.increaseLikeCount();
