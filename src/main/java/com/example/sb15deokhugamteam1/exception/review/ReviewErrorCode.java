@@ -1,3 +1,4 @@
+
 package com.example.sb15deokhugamteam1.exception.review;
 
 import com.example.sb15deokhugamteam1.exception.ErrorCode;
@@ -16,7 +17,13 @@ public enum ReviewErrorCode implements ErrorCode {
     REVIEW_FORBIDDEN(
             HttpStatus.FORBIDDEN,
             "REVIEW_FORBIDDEN",
-            "리뷰를 삭제할 권한이 없습니다."
+            "리뷰에 대한 권한이 없습니다."
+    ),
+
+    REVIEW_ALREADY_EXISTS(
+            HttpStatus.CONFLICT,
+            "REVIEW_ALREADY_EXISTS",
+            "이미 해당 도서에 작성한 리뷰가 있습니다."
     );
 
     private final HttpStatus status;
