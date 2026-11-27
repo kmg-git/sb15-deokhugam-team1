@@ -21,6 +21,16 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             UUID userId
     );
 
+    // 댓글 서비스 임시용
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Review r where r.id = :id")
+    Optional<Review> findByIdForUpdate(@Param("id") UUID id);
+
+    // 댓글 서비스 임시용: 삭제되지 않은 리뷰 잠금
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Review r where r.id = :id and r.deletedAt is null")
+    Optional<Review> findActiveByIdForUpdate(@Param("id") UUID id);
+
     // 삭제되지 않은 리뷰 단건 조회
     Optional<Review> findByIdAndDeletedAtIsNull(UUID id);
 
