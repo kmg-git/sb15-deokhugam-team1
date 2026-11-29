@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Repository
@@ -65,7 +66,7 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
 
         String actualDirection = direction == null || direction.isBlank()
                 ? "DESC"
-                : direction.toUpperCase(java.util.Locale.ROOT);
+                : direction.toUpperCase(Locale.ROOT);
 
         String sortDirection = switch (actualDirection) {
             case "ASC" -> "ASC";
@@ -82,7 +83,9 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
         UUID cursorId = null;
 
         if ((cursor == null || cursor.isBlank()) && after != null) {
-            throw new IllegalArgumentException("보조 커서는 페이지 커서와 함께 전달해야 합니다.");
+            throw new IllegalArgumentException(
+                    "보조 커서는 페이지 커서와 함께 전달해야 합니다."
+            );
         }
 
         if (cursor != null && !cursor.isBlank()) {
@@ -95,6 +98,12 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
                     }
 
                     cursorRating = Integer.parseInt(cursorParts[0]);
+
+                    // 평점 커서는 1~5 범위만 허용
+                    if (cursorRating < 1 || cursorRating > 5) {
+                        throw new IllegalArgumentException();
+                    }
+
                     cursorCreatedAt = Instant.parse(cursorParts[1]);
                     cursorId = UUID.fromString(cursorParts[2]);
 
@@ -176,7 +185,6 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
                 }
             }
         }
-
 
         jpql.append(" ORDER BY ")
                 .append(sortField)

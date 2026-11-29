@@ -683,6 +683,109 @@ class ReviewServiceTest {
     // 리뷰 조회
     // ===========================
 
+    // ===========================
+    // 리뷰 물리 삭제
+    // ===========================
+
+    @Test
+    void hardDelete_존재하지_않는_리뷰면_예외가_발생한다() {
+        UUID reviewId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+
+        when(reviewRepository.findById(reviewId))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ReviewNotFoundException.class,
+                () -> reviewService.hardDelete(reviewId, userId)
+        );
+
+        verify(reviewRepository).findById(reviewId);
+        verify(reviewRepository, never()).delete(any(Review.class));
+        verify(reviewLikeRepository, never()).deleteAllByReviewId(any());
+        verify(bookRepository, never()).decreaseReview(any(), anyInt());
+    }
+
+    @Test
+    void hardDelete_작성자가_아닌_사용자는_삭제할_수_없다() {
+        UUID ownerId = UUID.randomUUID();
+        UUID otherUserId = UUID.randomUUID();
+        UUID reviewId = UUID.randomUUID();
+
+        Book book = createBook();
+        User owner = createUser();
+
+        ReflectionTestUtils.setField(owner, "id", ownerId);
+        ReflectionTestUtils.setField(book, "id", UUID.randomUUID());
+
+        Review review = new Review(book, owner, "기존 리뷰", 3);
+
+        when(reviewRepository.findById(reviewId))
+                .thenReturn(Optional.of(review));
+
+        assertThrows(
+                ReviewForbiddenException.class,
+                () -> reviewService.hardDelete(reviewId, otherUserId)
+        );
+
+        verify(bookRepository, never()).decreaseReview(any(), anyInt());
+        verify(reviewLikeRepository, never()).deleteAllByReviewId(any());
+        verify(reviewRepository, never()).delete(any(Review.class));
+    }
+    @Test
+    void hardDelete_이미_논리_삭제된_리뷰는_통계를_차감하지_않고_물리_삭제한다() {
+        UUID userId = UUID.randomUUID();
+        UUID reviewId = UUID.randomUUID();
+
+        Book book = createBook();
+        User user = createUser();
+
+        ReflectionTestUtils.setField(user, "id", userId);
+        ReflectionTestUtils.setField(book, "id", UUID.randomUUID());
+
+        Review review = new Review(book, user, "이미 삭제된 리뷰", 3);
+        review.softDelete();
+
+        when(reviewRepository.findById(reviewId))
+                .thenReturn(Optional.of(review));
+
+        reviewService.hardDelete(reviewId, userId);
+
+        verify(bookRepository, never()).decreaseReview(any(), anyInt());
+
+    }
+    @Test
+    void hardDelete_도서_통계_갱신에_실패하면_물리_삭제하지_않는다() {
+        UUID userId = UUID.randomUUID();
+        UUID reviewId = UUID.randomUUID();
+
+        Book book = createBook();
+        User user = createUser();
+
+        ReflectionTestUtils.setField(user, "id", userId);
+        ReflectionTestUtils.setField(book, "id", UUID.randomUUID());
+
+        Review review = new Review(book, user, "기존 리뷰", 3);
+
+        when(reviewRepository.findById(reviewId))
+                .thenReturn(Optional.of(review));
+
+        when(bookRepository.decreaseReview(book.getId(), 3))
+                .thenReturn(0);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> reviewService.hardDelete(reviewId, userId)
+        );
+
+        verify(bookRepository).decreaseReview(book.getId(), 3);
+        verify(reviewLikeRepository, never()).deleteAllByReviewId(any());
+        verify(reviewRepository, never()).delete(any(Review.class));
+    }
+
+
+
+
     @Test
     void get_존재하지_않는_리뷰면_예외가_발생한다() {
         UUID reviewId = UUID.randomUUID();

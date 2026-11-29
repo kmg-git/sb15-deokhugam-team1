@@ -2,6 +2,7 @@
 package com.example.sb15deokhugamteam1.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Review;
@@ -64,17 +65,26 @@ class ReviewQueryRepositoryImplTest {
         bookId = book.getId();
 
         saveReview(
-                book, user, "첫 번째 리뷰", 3,
+                book,
+                user,
+                "첫 번째 리뷰",
+                3,
                 Instant.parse("2026-11-25T10:00:00Z")
         );
 
         saveReview(
-                book, user, "두 번째 리뷰", 4,
+                book,
+                user,
+                "두 번째 리뷰",
+                4,
                 Instant.parse("2026-11-26T10:00:00Z")
         );
 
         saveReview(
-                book, user, "세 번째 리뷰", 5,
+                book,
+                user,
+                "세 번째 리뷰",
+                5,
                 Instant.parse("2026-11-27T10:00:00Z")
         );
 
@@ -122,7 +132,7 @@ class ReviewQueryRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("평점순 검색과 커서 페이지 조회가 정상 동작한다")
+    @DisplayName("평점 내림차순 검색과 커서 페이지 조회가 정상 동작한다")
     void searchReviews_ratingCursor_returnsNextPage() {
         List<Review> firstPage = reviewQueryRepository.searchReviews(
                 null,
@@ -172,6 +182,92 @@ class ReviewQueryRepositoryImplTest {
         assertThat(count).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("평점 오름차순 검색과 커서 페이지 조회가 정상 동작한다")
+    void searchReviews_ratingAscCursor_returnsNextPage() {
+        List<Review> firstPage = reviewQueryRepository.searchReviews(
+                null,
+                bookId,
+                null,
+                "rating",
+                "ASC",
+                null,
+                null,
+                1
+        );
+
+        assertThat(firstPage).hasSize(2);
+        assertThat(firstPage.get(0).getRating()).isEqualTo(3);
+
+        Review lastReview = firstPage.get(0);
+
+        String cursor = lastReview.getRating()
+                + "|" + lastReview.getCreatedAt()
+                + "|" + lastReview.getId();
+
+        List<Review> secondPage = reviewQueryRepository.searchReviews(
+                null,
+                bookId,
+                null,
+                "rating",
+                "ASC",
+                cursor,
+                lastReview.getCreatedAt(),
+                1
+        );
+
+        assertThat(secondPage)
+                .extracting(Review::getRating)
+                .containsExactly(4, 5);
+    }
+
+    @Test
+    @DisplayName("평점 커서가 1~5 범위를 벗어나면 예외가 발생한다")
+    void searchReviews_invalidRatingCursor_throwsException() {
+        String cursor = "6|2026-11-27T10:00:00Z|"
+                + UUID.randomUUID();
+
+        assertThatThrownBy(() ->
+                reviewQueryRepository.searchReviews(
+                        null,
+                        bookId,
+                        null,
+                        "rating",
+                        "DESC",
+                        cursor,
+                        null,
+                        1
+                )
+        ).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("잘못된 페이지 커서입니다.");
+    }
+
+
+
+    @Test
+    @DisplayName("커서와 보조 커서가 일치하지 않으면 예외가 발생한다")
+    void searchReviews_mismatchedAfter_throwsException() {
+        String cursor = "5|2026-11-27T10:00:00Z|"
+                + UUID.randomUUID();
+
+        Instant differentAfter =
+                Instant.parse("2026-11-26T10:00:00Z");
+
+        assertThatThrownBy(() ->
+                reviewQueryRepository.searchReviews(
+                        null,
+                        bookId,
+                        null,
+                        "rating",
+                        "DESC",
+                        cursor,
+                        differentAfter,
+                        1
+                )
+        ).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("커서와 보조 커서가 일치하지 않습니다.");
+    }
+
     private void saveReview(
             Book book,
             User user,
@@ -188,11 +284,15 @@ class ReviewQueryRepositoryImplTest {
 
     private void setAuditFields(Object entity, Instant createdAt) {
         ReflectionTestUtils.setField(
-                entity, "createdAt", createdAt
+                entity,
+                "createdAt",
+                createdAt
         );
 
         ReflectionTestUtils.setField(
-                entity, "updatedAt", createdAt
+                entity,
+                "updatedAt",
+                createdAt
         );
     }
 }
