@@ -26,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 /**
  * 알림 서비스.
@@ -57,11 +58,12 @@ public class NotificationService {
     private final ReviewRepository reviewRepository;
 
     // ───────── 알림 생성: 이벤트 리스너가 호출한다 ─────────
-
+    // 리스너는 좋아요·댓글 저장이 커밋된 직후에 호출된다. 이때 기존 트랜잭션에 참여(REQUIRED)하면
+    // 이미 끝난 트랜잭션에 묶여 알림이 저장되지 않으므로, 알림 생성은 항상 새 트랜잭션(REQUIRES_NEW)에서 처리한다.
     /**
      * 리뷰에 좋아요가 눌렸을 때, 리뷰 작성자에게 보낼 알림을 만든다
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyLike(ReviewLikedEvent event) {
         String message = LIKE_MESSAGE.formatted(event.likerNickname());
         save(event.reviewAuthorId(), event.reviewId(), message);
@@ -70,7 +72,7 @@ public class NotificationService {
     /**
      * 리뷰에 댓글이 달렸을 때, 리뷰 작성자에게 보낼 알림을 만든다
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyComment(CommentCreatedEvent event) {
         String message = COMMENT_MESSAGE.formatted(event.commenterNickname());
         save(event.reviewAuthorId(), event.reviewId(), message);
@@ -79,7 +81,7 @@ public class NotificationService {
     /**
      * 리뷰가 인기 리뷰 순위(10위 안)에 들었을 때, 리뷰 작성자에게 보낼 알림을 만든다
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyRank(PopularReviewRankedEvent event) {
         String message = POPULAR_RANK_MESSAGE.formatted(periodName(event.period()), event.rank());
         save(event.reviewAuthorId(), event.reviewId(), message);
