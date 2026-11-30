@@ -57,8 +57,19 @@ public class DashboardBatchConfig {
           ? LocalDate.parse(rawBaseDate.toString())
           : LocalDate.now(ZONE);
 
-      for (Period period : Period.values()) {
+      // JobParameters에서 period 값을 꺼내 개별 실행과 전체 순회 실행을 모두 지원하도록 분기 추가
+      Object rawPeriod = chunkContext.getStepContext()
+          .getJobParameters()
+          .get("period");
+
+      if (rawPeriod != null && !rawPeriod.toString().isBlank()) {
+        // 스케줄러 등에서 특정 period만 넘긴 경우 해당 기간만 집계
+        Period period = Period.valueOf(rawPeriod.toString());
         aggregationService.aggregateAll(period, baseDate);
+      } else {
+        for (Period period : Period.values()) {
+          aggregationService.aggregateAll(period, baseDate);
+        }
       }
       return RepeatStatus.FINISHED;
     };
