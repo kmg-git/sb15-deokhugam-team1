@@ -29,6 +29,8 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     // 삭제되지 않은 리뷰 단건 조회
     Optional<Review> findByIdAndDeletedAtIsNull(UUID id);
 
+    boolean existsByIdAndDeletedAtIsNull(UUID id);
+
     // 특정 도서의 삭제되지 않은 리뷰 목록 조회
     Page<Review> findAllByBook_IdAndDeletedAtIsNull(
             UUID bookId,

@@ -10,8 +10,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.example.sb15deokhugamteam1.dto.page.CursorPageResponseCommentDto;
 import com.example.sb15deokhugamteam1.dto.request.CommentCreateRequest;
 import com.example.sb15deokhugamteam1.dto.request.CommentUpdateRequest;
 import com.example.sb15deokhugamteam1.dto.response.CommentDto;
@@ -20,11 +22,14 @@ import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.User;
 import com.example.sb15deokhugamteam1.exception.comment.CommentNotEqualUserException;
 import com.example.sb15deokhugamteam1.exception.comment.CommentNotFoundException;
+import com.example.sb15deokhugamteam1.exception.comment.InvalidCursorException;
 import com.example.sb15deokhugamteam1.exception.user.UserNotFoundException;
 import com.example.sb15deokhugamteam1.mapper.dto.CommentMapper;
 import com.example.sb15deokhugamteam1.repository.CommentRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
+import java.time.Instant;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,6 +37,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
 class CommentServiceTest {
@@ -47,6 +54,8 @@ class CommentServiceTest {
     private final CommentUpdateRequest request = new CommentUpdateRequest("Updated comment");
     private Comment comment;
 
+
+
     @BeforeEach
     void setUp() {
         User author = mock(User.class);
@@ -55,6 +64,100 @@ class CommentServiceTest {
         when(commentRepository.findActiveByIdForUpdate(commentId)).thenReturn(Optional.of(comment));
         when(commentRepository.findByIdForUpdate(commentId)).thenReturn(Optional.of(comment));
     }
+
+
+    @Test
+    @DisplayName("마지막으로 반환한 댓글을 커서로 다음 페이지를 조회한다")
+    void 커서_페이지_성공_01() {
+        // given
+        UUID reviewId = UUID.randomUUID();
+        UUID nextId = UUID.randomUUID();
+        Instant createdAt = Instant.parse("2026-11-27T00:00:00Z");
+        Comment first = mock(Comment.class);
+        Comment next = mock(Comment.class);
+        CommentDto firstDto = new CommentDto(commentId, reviewId, authorId, "reader", "first", createdAt, null);
+        CommentDto nextDto = new CommentDto(nextId, reviewId, authorId, "reader", "next", createdAt, null);
+        PageRequest page = PageRequest.of(0, 2, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        when(first.getId()).thenReturn(commentId);
+        when(first.getCreatedAt()).thenReturn(createdAt);
+        when(reviewRepository.existsByIdAndDeletedAtIsNull(reviewId)).thenReturn(true);
+        when(commentRepository.findActiveByReviewIdWithCursor(reviewId, true, false, null, null, page))
+                .thenReturn(List.of(first, next));
+        when(commentRepository.findActiveByReviewIdWithCursor(reviewId, false, false, createdAt, commentId, page))
+                .thenReturn(List.of(next));
+        when(commentRepository.countByReview_IdAndDeletedAtIsNull(reviewId)).thenReturn(2L);
+        when(commentMapper.toDto(first)).thenReturn(firstDto);
+        when(commentMapper.toDto(next)).thenReturn(nextDto);
+
+        // when
+        CursorPageResponseCommentDto firstPage =
+                commentService.findByReviewId(reviewId, Sort.Direction.DESC, null, null, 1);
+        CursorPageResponseCommentDto lastPage = commentService.findByReviewId(
+                reviewId, Sort.Direction.DESC, firstPage.nextCursor(), firstPage.nextAfter(), 1);
+
+        // then
+        assertEquals(new CursorPageResponseCommentDto(List.of(firstDto), commentId.toString(), createdAt, 1, 2L, true),
+                firstPage);
+        assertEquals(new CursorPageResponseCommentDto(List.of(nextDto), null, null, 1, 2L, false), lastPage);
+    }
+
+    @Test
+    @DisplayName("id, createdAt이 모두 null이면 처음부터 조회한다")
+    void 커서_페이지_성공_02() {
+        // given
+        UUID reviewId = UUID.randomUUID();
+        Instant createdAt = Instant.parse("2026-11-27T00:00:00Z");
+        CommentDto expected = new CommentDto(
+                commentId, reviewId, authorId, "reader", originalContent, createdAt, null);
+        PageRequest page = PageRequest.of(0, 3, Sort.by(Sort.Direction.ASC, "createdAt", "id"));
+        when(reviewRepository.existsByIdAndDeletedAtIsNull(reviewId)).thenReturn(true);
+        when(commentRepository.findActiveByReviewIdWithCursor(reviewId, true, true, null, null, page))
+                .thenReturn(List.of(comment));
+        when(commentRepository.countByReview_IdAndDeletedAtIsNull(reviewId)).thenReturn(1L);
+        when(commentMapper.toDto(comment)).thenReturn(expected);
+
+        // when
+        CursorPageResponseCommentDto result =
+                commentService.findByReviewId(reviewId, Sort.Direction.ASC, null, null, 2);
+
+        // then
+        verify(commentRepository).findActiveByReviewIdWithCursor(reviewId, true, true, null, null, page);
+        assertEquals(new CursorPageResponseCommentDto(List.of(expected), null, null, 1, 1L, false), result);
+    }
+
+    @Test
+    @DisplayName("대상 리뷰를 찾을 수 없다.")
+    void 커서_페이지_실패_01() {
+        // given
+        UUID reviewId = UUID.randomUUID();
+        when(reviewRepository.existsByIdAndDeletedAtIsNull(reviewId)).thenReturn(false);
+
+        // when
+        NoSuchElementException exception = assertThrows(NoSuchElementException.class,
+                () -> commentService.findByReviewId(reviewId, Sort.Direction.DESC, null, null, 2));
+
+        // then
+        assertEquals("Review not found: " + reviewId, exception.getMessage());
+        verifyNoInteractions(commentRepository);
+    }
+
+    @Test
+    @DisplayName("id가 있지만 createdAt는 null이다")
+    void 커서_페이지_실패_02() {
+        // given
+        UUID reviewId = UUID.randomUUID();
+        String cursor = commentId.toString();
+
+        // when
+        InvalidCursorException exception = assertThrows(InvalidCursorException.class,
+                () -> commentService.findByReviewId(reviewId, Sort.Direction.DESC, cursor, null, 2));
+
+        // then
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getErrorCode().getStatus());
+        assertEquals("cursor와 after를 함께 전달해야 합니다.", exception.getDetails().get("reason"));
+        verifyNoInteractions(reviewRepository, commentRepository);
+    }
+
 
 
     @Test

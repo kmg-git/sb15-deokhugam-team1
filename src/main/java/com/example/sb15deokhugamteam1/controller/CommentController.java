@@ -40,8 +40,9 @@ public class CommentController {
             @RequestParam(name = "after", required = false) Instant after,
             @RequestParam(name = "limit", defaultValue = "50") @Positive int limit
     ) {
-        // TODO: 나중에 커서 페이지 구현
-        return null;
+        return ResponseEntity.ok(
+                commentService.findByReviewId(reviewId, direction, cursor, after, limit)
+        );
     }
 
     @PostMapping
