@@ -138,29 +138,39 @@ class ReviewLikeConcurrencyTest {
 
         } finally {
             start.countDown();
-            executor.shutdownNow();
+
+            executor.shutdown();
+
+            if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+
+                if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException(
+                            "동시성 테스트 스레드가 정상적으로 종료되지 않았습니다."
+                    );
+                }
+            }
 
             TransactionTemplate transactionTemplate =
                     new TransactionTemplate(transactionManager);
 
             transactionTemplate.executeWithoutResult(status -> {
-                // 리뷰를 참조하는 알림 먼저 삭제
                 jdbcTemplate.update(
                         "DELETE FROM notifications WHERE review_id = ?",
                         reviewId
                 );
 
-                // 좋아요 삭제
                 reviewLikeRepository.deleteAllByReviewId(reviewId);
+                reviewLikeRepository.flush();
 
-                // 리뷰 삭제
                 reviewRepository.deleteById(reviewId);
+                reviewRepository.flush();
 
-                // 사용자 삭제
                 userRepository.deleteById(userId);
+                userRepository.flush();
 
-                // 도서 삭제
                 bookRepository.deleteById(book.getId());
+                bookRepository.flush();
             });
         }
     }
