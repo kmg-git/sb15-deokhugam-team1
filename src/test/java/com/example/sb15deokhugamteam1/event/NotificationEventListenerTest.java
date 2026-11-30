@@ -78,7 +78,6 @@ public class NotificationEventListenerTest {
     @Test
     @DisplayName("본인이 자기 리뷰에 댓글을 남기면 알림을 만들지 않는다")
     void handleCommentCreatedSkipsSelfComment() {
-        // 댓글을 쓴 사람(commenterId)과 리뷰 작성자가 같은 경우
         CommentCreatedEvent event = new CommentCreatedEvent(REVIEW_ID, AUTHOR_ID, AUTHOR_ID, NICKNAME);
 
         listener.handleCommentCreated(event);
