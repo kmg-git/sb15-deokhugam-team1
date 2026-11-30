@@ -2,23 +2,29 @@ package com.example.sb15deokhugamteam1.service;
 
 import com.example.sb15deokhugamteam1.dto.request.UserLoginRequest;
 import com.example.sb15deokhugamteam1.dto.request.UserRegisterRequest;
+import com.example.sb15deokhugamteam1.dto.request.UserUpdateRequest;
 import com.example.sb15deokhugamteam1.dto.response.UserDto;
 import com.example.sb15deokhugamteam1.entity.User;
 import com.example.sb15deokhugamteam1.exception.user.DuplicateUserEmailException;
 import com.example.sb15deokhugamteam1.exception.user.LoginFailedException;
+import com.example.sb15deokhugamteam1.exception.user.UserForbiddenException;
+import com.example.sb15deokhugamteam1.exception.user.UserNotFoundException;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
@@ -72,6 +78,8 @@ public class UserServiceTest {
     }
 
 
+    /** Login 테스트 **/
+
     @Test
     @DisplayName(value = "정상 로그인이면 UserDTO 돌려주기")
     void login_success() {
@@ -107,5 +115,131 @@ public class UserServiceTest {
         given(passwordEncoder.matches("test1234!", "hashed")).willReturn(false);
 
         assertThatThrownBy(() -> userService.login(userLoginRequest)).isInstanceOf(LoginFailedException.class);
+    }
+
+    /** 상세 조회 테스트 **/
+
+    @Test
+    @DisplayName(value = "있는 유저면 UserDTO 돌려주기")
+    void find_success() {
+        UUID userId = UUID.randomUUID();
+        User user = new User("test@test.com", "seok0630", "hashed");
+        given(userRepository.findByIdAndDeletedAtIsNull(userId)).willReturn(Optional.of(user));
+
+        UserDto userDto = userService.find(userId);
+
+        assertThat(userDto.email()).isEqualTo("test@test.com");
+        assertThat(userDto.nickname()).isEqualTo("seok0630");
+    }
+
+    @Test
+    @DisplayName(value = "없는 유저면 예외")
+    void find_not_found() {
+        UUID userId = UUID.randomUUID();
+        given(userRepository.findByIdAndDeletedAtIsNull(userId)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.find(userId)).isInstanceOf(UserNotFoundException.class);
+    }
+
+    /** 닉네임 수정 테스트 **/
+
+    @Test
+    @DisplayName(value = "본인이면 닉네임이 바뀐 UserDTO 돌려주기")
+    void update_success() {
+        UUID userId = UUID.randomUUID();
+        User user = new User("test@test.com", "seok0630", "hashed");
+        given(userRepository.findByIdAndDeletedAtIsNull(userId)).willReturn(Optional.of(user));
+
+        UserDto userDto = userService.update(userId, userId, new UserUpdateRequest("newnick"));
+
+        assertThat(userDto.nickname()).isEqualTo("newnick");
+    }
+
+    @Test
+    @DisplayName(value = "남의 닉네임을 수정하면 예외")
+    void update_forbidden() {
+        UUID userId = UUID.randomUUID();
+        UUID otherUserId = UUID.randomUUID();
+
+        assertThatThrownBy(() -> userService.update(userId, otherUserId, new UserUpdateRequest("newnick")))
+                .isInstanceOf(UserForbiddenException.class);
+    }
+
+    @Test
+    @DisplayName(value = "없는 유저의 닉네임을 수정하면 예외")
+    void update_not_found() {
+        UUID userId = UUID.randomUUID();
+        given(userRepository.findByIdAndDeletedAtIsNull(userId)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.update(userId, userId, new UserUpdateRequest("newnick")))
+                .isInstanceOf(UserNotFoundException.class);
+    }
+
+    /** 논리 삭제 테스트 **/
+
+    @Test
+    @DisplayName(value = "삭제할 때 본인이면 논리 삭제 허용")
+    void soft_delete_success() {
+        UUID userId = UUID.randomUUID();
+        User user = new User("test@test.com", "seok0630", "hashed");
+        given(userRepository.findByIdAndDeletedAtIsNull(userId)).willReturn(Optional.of(user));
+
+        userService.softDelete(userId, userId);
+
+        assertThat(user.isDeleted()).isTrue();
+    }
+
+    @Test
+    @DisplayName(value = "남의 계정을 논리 삭제하면 예외")
+    void soft_delete_forbidden() {
+        UUID userId = UUID.randomUUID();
+        UUID otherUserId = UUID.randomUUID();
+
+        assertThatThrownBy(() -> userService.softDelete(userId, otherUserId))
+                .isInstanceOf(UserForbiddenException.class);
+    }
+
+    @Test
+    @DisplayName(value = "없는 유저를 논리 삭제하면 예외")
+    void soft_delete_not_found() {
+        UUID userId = UUID.randomUUID();
+        given(userRepository.findByIdAndDeletedAtIsNull(userId)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.softDelete(userId, userId))
+                .isInstanceOf(UserNotFoundException.class);
+    }
+
+    /** 물리 삭제 테스트 **/
+
+    @Test
+    @DisplayName(value = "본인이면 물리 삭제된다")
+    void hard_delete_success() {
+        UUID userId = UUID.randomUUID();
+        User user = new User("test@test.com", "seok0630", "hashed");
+        given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+        userService.hardDelete(userId, userId);
+
+        verify(userRepository).delete(user);
+    }
+
+    @Test
+    @DisplayName(value = "남의 계정을 물리 삭제하면 예외")
+    void hard_delete_forbidden() {
+        UUID userId = UUID.randomUUID();
+        UUID otherUserId = UUID.randomUUID();
+
+        assertThatThrownBy(() -> userService.hardDelete(userId, otherUserId))
+                .isInstanceOf(UserForbiddenException.class);
+    }
+
+    @Test
+    @DisplayName(value = "없는 유저를 물리 삭제하면 예외")
+    void hard_delete_not_found() {
+        UUID userId = UUID.randomUUID();
+        given(userRepository.findById(userId)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.hardDelete(userId, userId))
+                .isInstanceOf(UserNotFoundException.class);
     }
 }
