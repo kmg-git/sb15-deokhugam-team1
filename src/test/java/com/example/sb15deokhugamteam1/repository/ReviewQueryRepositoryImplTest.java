@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.User;
+import com.example.sb15deokhugamteam1.exception.review.InvalidReviewQueryException;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -60,6 +61,7 @@ class ReviewQueryRepositoryImplTest {
         entityManager.persist(book);
         entityManager.persist(user);
         entityManager.flush();
+        entityManager.clear();
 
         userId = user.getId();
         bookId = book.getId();
@@ -238,10 +240,14 @@ class ReviewQueryRepositoryImplTest {
                         null,
                         1
                 )
-        ).isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("잘못된 페이지 커서입니다.");
+        ).isInstanceOf(InvalidReviewQueryException.class)
+                .satisfies(exception -> assertThat(((InvalidReviewQueryException) exception).getDetails())
+                        .containsEntry(
+                                "reason",
+                                "평점 커서는 1~5 범위만 허용합니다."
+                        )
+                );
     }
-
 
 
     @Test
@@ -264,8 +270,16 @@ class ReviewQueryRepositoryImplTest {
                         differentAfter,
                         1
                 )
-        ).isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("커서와 보조 커서가 일치하지 않습니다.");
+        ).isInstanceOf(InvalidReviewQueryException.class)
+                .satisfies(exception ->
+                                assertThat(((InvalidReviewQueryException) exception).getDetails())
+                                        .containsEntry(
+                                                "reason",
+                                                "커서와 보조 커서가 일치하지 않습니다."
+                                        )
+                        );
+
+
     }
 
     private void saveReview(
