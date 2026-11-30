@@ -7,21 +7,21 @@ import com.example.sb15deokhugamteam1.exception.dashboard.InvalidCursorException
  */
 final class RankCursorParser {
 
-  private RankCursorParser() {
-  }
+    private RankCursorParser() {
+    }
 
-  static Long parse(String cursor) {
-    if (cursor == null || cursor.isBlank()) {
-      return null;
+    static Long parse(String cursor) {
+        if (cursor == null || cursor.isBlank()) {
+            return null;
+        }
+        try {
+            long value = Long.parseLong(cursor.trim());
+            if (value < 0) {
+                throw new InvalidCursorException(cursor);
+            }
+            return value;
+        } catch (NumberFormatException e) {
+            throw new InvalidCursorException(cursor);
+        }
     }
-    try {
-      long value = Long.parseLong(cursor.trim());
-      if (value < 0) {
-        throw new InvalidCursorException(cursor);
-      }
-      return value;
-    } catch (NumberFormatException e) {
-      throw new InvalidCursorException(cursor);
-    }
-  }
 }

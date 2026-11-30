@@ -19,61 +19,63 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PopularBookQueryService {
 
-  private final PopularBookRepository popularBookRepository;
-  private final PopularBookMapper popularBookMapper;
+    private final PopularBookRepository popularBookRepository;
+    private final PopularBookMapper popularBookMapper;
 
-  public CursorPageResponsePopularBookDto getPopularBooks(
-      Period period,
-      LocalDate baseDate,
-      Long cursorRank,
-      String direction,
-      int size
-  ) {
-    LocalDate targetBaseDate = (baseDate != null)
-        ? baseDate
-        : popularBookRepository.findTopByPeriodOrderByBaseDateDesc(period)
-            .map(PopularBook::getBaseDate)
-            .orElse(null);
+    public CursorPageResponsePopularBookDto getPopularBooks(
+            Period period,
+            LocalDate baseDate,
+            Long cursorRank,
+            String direction,
+            int size
+    ) {
+        LocalDate targetBaseDate = (baseDate != null)
+                ? baseDate
+                : popularBookRepository.findTopByPeriodOrderByBaseDateDesc(period)
+                        .map(PopularBook::getBaseDate)
+                        .orElse(null);
 
-    if (targetBaseDate == null) {
-      return new CursorPageResponsePopularBookDto(
-          List.of(),
-          null,
-          null,
-          size,
-          0L,
-          false
-      );
+        if (targetBaseDate == null) {
+            return new CursorPageResponsePopularBookDto(
+                    List.of(),
+                    null,
+                    null,
+                    size,
+                    0L,
+                    false
+            );
+        }
+
+        boolean descending = "DESC".equalsIgnoreCase(direction);
+        PageRequest pageRequest = PageRequest.of(0, size + 1);
+
+        List<PopularBook> fetched = descending
+                ? popularBookRepository.findRankingWithCursorDesc(period, targetBaseDate,
+                cursorRank, pageRequest)
+                : popularBookRepository.findRankingWithCursorAsc(period, targetBaseDate, cursorRank,
+                        pageRequest);
+
+        boolean hasNext = fetched.size() > size;
+        List<PopularBook> pageEntities = hasNext ? fetched.subList(0, size) : fetched;
+        List<PopularBookDto> content = pageEntities.stream()
+                .map(popularBookMapper::toDto)
+                .toList();
+
+        String nextCursor = null;
+        Instant nextAfter = null;
+        if (!pageEntities.isEmpty()) {
+            PopularBook last = pageEntities.get(pageEntities.size() - 1);
+            nextCursor = String.valueOf(last.getRank());
+            nextAfter = last.getCreatedAt();
+        }
+
+        return new CursorPageResponsePopularBookDto(
+                content,
+                nextCursor,
+                nextAfter,
+                size,
+                (long) content.size(),
+                hasNext
+        );
     }
-
-    boolean descending = "DESC".equalsIgnoreCase(direction);
-    PageRequest pageRequest = PageRequest.of(0, size + 1);
-
-    List<PopularBook> fetched = descending
-        ? popularBookRepository.findRankingWithCursorDesc(period, targetBaseDate, cursorRank, pageRequest)
-        : popularBookRepository.findRankingWithCursorAsc(period, targetBaseDate, cursorRank, pageRequest);
-
-    boolean hasNext = fetched.size() > size;
-    List<PopularBook> pageEntities = hasNext ? fetched.subList(0, size) : fetched;
-    List<PopularBookDto> content = pageEntities.stream()
-        .map(popularBookMapper::toDto)
-        .toList();
-
-    String nextCursor = null;
-    Instant nextAfter = null;
-    if (!pageEntities.isEmpty()) {
-      PopularBook last = pageEntities.get(pageEntities.size() - 1);
-      nextCursor = String.valueOf(last.getRank());
-      nextAfter = last.getCreatedAt();
-    }
-
-    return new CursorPageResponsePopularBookDto(
-        content,
-        nextCursor,
-        nextAfter,
-        size,
-        (long) content.size(),
-        hasNext
-    );
-  }
 }

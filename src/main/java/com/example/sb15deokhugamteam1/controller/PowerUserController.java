@@ -17,24 +17,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PowerUserController {
 
-  private final PowerUserQueryService powerUserQueryService;
+    private final PowerUserQueryService powerUserQueryService;
 
-  @GetMapping
-  public ResponseEntity<CursorPageResponsePowerUserDto> getPowerUsers(
-      @RequestParam(defaultValue = "DAILY") Period period,
-      @RequestParam(defaultValue = "ASC") String direction,
-      @RequestParam(required = false) String cursor,
-      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant after,
-      @RequestParam(defaultValue = "50") int limit
-  ) {
-    Long cursorRank = (cursor == null || cursor.isBlank()) ? null : Long.parseLong(cursor);
-    CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
-        period,
-        null,
-        cursorRank,
-        direction,
-        limit
-    );
-    return ResponseEntity.ok(response);
-  }
+    @GetMapping
+    public ResponseEntity<CursorPageResponsePowerUserDto> getPowerUsers(
+            @RequestParam(defaultValue = "DAILY") Period period,
+            @RequestParam(defaultValue = "ASC") String direction,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant after,
+            @RequestParam(defaultValue = "50") int limit
+    ) {
+        Long cursorRank = (cursor == null || cursor.isBlank()) ? null : Long.parseLong(cursor);
+        CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
+                period,
+                null,
+                cursorRank,
+                direction,
+                limit
+        );
+        return ResponseEntity.ok(response);
+    }
 }

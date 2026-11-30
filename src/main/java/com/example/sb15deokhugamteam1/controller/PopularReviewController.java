@@ -17,24 +17,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PopularReviewController {
 
-  private final PopularReviewQueryService popularReviewQueryService;
+    private final PopularReviewQueryService popularReviewQueryService;
 
-  @GetMapping
-  public ResponseEntity<CursorPageResponsePopularReviewDto> getPopularReviews(
-      @RequestParam(defaultValue = "DAILY") Period period,
-      @RequestParam(defaultValue = "ASC") String direction,
-      @RequestParam(required = false) String cursor,
-      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant after,
-      @RequestParam(defaultValue = "50") int limit
-  ) {
-    Long cursorRank = (cursor == null || cursor.isBlank()) ? null : Long.parseLong(cursor);
-    CursorPageResponsePopularReviewDto response = popularReviewQueryService.getPopularReviews(
-        period,
-        null,
-        cursorRank,
-        direction,
-        limit
-    );
-    return ResponseEntity.ok(response);
-  }
+    @GetMapping
+    public ResponseEntity<CursorPageResponsePopularReviewDto> getPopularReviews(
+            @RequestParam(defaultValue = "DAILY") Period period,
+            @RequestParam(defaultValue = "ASC") String direction,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant after,
+            @RequestParam(defaultValue = "50") int limit
+    ) {
+        Long cursorRank = (cursor == null || cursor.isBlank()) ? null : Long.parseLong(cursor);
+        CursorPageResponsePopularReviewDto response = popularReviewQueryService.getPopularReviews(
+                period,
+                null,
+                cursorRank,
+                direction,
+                limit
+        );
+        return ResponseEntity.ok(response);
+    }
 }

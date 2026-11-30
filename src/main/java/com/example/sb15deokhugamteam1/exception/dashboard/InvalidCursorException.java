@@ -7,7 +7,7 @@ import java.util.Map;
  */
 public class InvalidCursorException extends DashboardException {
 
-  public InvalidCursorException(String cursor) {
-    super(DashboardErrorCode.INVALID_CURSOR, Map.of("cursor", String.valueOf(cursor)));
-  }
+    public InvalidCursorException(String cursor) {
+        super(DashboardErrorCode.INVALID_CURSOR, Map.of("cursor", String.valueOf(cursor)));
+    }
 }

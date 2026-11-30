@@ -18,45 +18,45 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class DashboardBatchScheduler {
 
-  private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
+    private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
 
-  // Spring Batch 6.x 권장: JobLauncher 대신 JobOperator 주입
-  private final JobOperator jobOperator;
-  private final Job dashboardRankingJob;
+    // Spring Batch 6.x 권장: JobLauncher 대신 JobOperator 주입
+    private final JobOperator jobOperator;
+    private final Job dashboardRankingJob;
 
-  @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Seoul")
-  public void runDailyAggregation() {
-    runAggregation(LocalDate.now(ZONE), false);
-  }
-
-  public void runAggregation(LocalDate baseDate) {
-    runAggregation(baseDate, false);
-  }
-
-  public void runAggregation(LocalDate baseDate, boolean forceRestart) {
-    log.info("대시보드 집계 시작 baseDate={}, forceRestart={}", baseDate, forceRestart);
-
-    for (Period period : Period.values()) {
-      long startMillis = System.currentTimeMillis();
-      try {
-        JobParametersBuilder builder = new JobParametersBuilder()
-            .addString("baseDate", baseDate.toString(), true)
-            .addString("period", period.name(), true);
-
-        if (forceRestart) {
-          builder.addString("runNonce", UUID.randomUUID().toString(), true);
-        }
-
-        JobParameters jobParameters = builder.toJobParameters();
-        jobOperator.start(dashboardRankingJob, jobParameters);
-
-        log.info("대시보드 집계 완료 period={}, baseDate={}, elapsed={}ms",
-            period, baseDate, System.currentTimeMillis() - startMillis);
-      } catch (Exception e) {
-        log.error("대시보드 집계 실패 period={}, baseDate={}", period, baseDate, e);
-      }
+    @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Seoul")
+    public void runDailyAggregation() {
+        runAggregation(LocalDate.now(ZONE), false);
     }
 
-    log.info("대시보드 집계 종료 baseDate={}", baseDate);
-  }
+    public void runAggregation(LocalDate baseDate) {
+        runAggregation(baseDate, false);
+    }
+
+    public void runAggregation(LocalDate baseDate, boolean forceRestart) {
+        log.info("대시보드 집계 시작 baseDate={}, forceRestart={}", baseDate, forceRestart);
+
+        for (Period period : Period.values()) {
+            long startMillis = System.currentTimeMillis();
+            try {
+                JobParametersBuilder builder = new JobParametersBuilder()
+                        .addString("baseDate", baseDate.toString(), true)
+                        .addString("period", period.name(), true);
+
+                if (forceRestart) {
+                    builder.addString("runNonce", UUID.randomUUID().toString(), true);
+                }
+
+                JobParameters jobParameters = builder.toJobParameters();
+                jobOperator.start(dashboardRankingJob, jobParameters);
+
+                log.info("대시보드 집계 완료 period={}, baseDate={}, elapsed={}ms",
+                        period, baseDate, System.currentTimeMillis() - startMillis);
+            } catch (Exception e) {
+                log.error("대시보드 집계 실패 period={}, baseDate={}", period, baseDate, e);
+            }
+        }
+
+        log.info("대시보드 집계 종료 baseDate={}", baseDate);
+    }
 }

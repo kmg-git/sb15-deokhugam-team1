@@ -29,171 +29,176 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class PowerUserQueryServiceTest {
 
-  @Mock
-  private PowerUserRepository powerUserRepository;
+    @Mock
+    private PowerUserRepository powerUserRepository;
 
-  @Mock
-  private PowerUserMapper powerUserMapper;
+    @Mock
+    private PowerUserMapper powerUserMapper;
 
-  @InjectMocks
-  private PowerUserQueryService powerUserQueryService;
+    @InjectMocks
+    private PowerUserQueryService powerUserQueryService;
 
-  @Test
-  @DisplayName("다음 페이지가 존재하면 hasNext=true와 nextCursor, nextAfter를 반환한다")
-  void getPowerUsers_whenHasNext_returnsNextCursorAndAfter() {
-    // given
-    Period period = Period.DAILY;
-    LocalDate baseDate = LocalDate.of(2026, 11, 24);
-    int size = 1;
+    @Test
+    @DisplayName("다음 페이지가 존재하면 hasNext=true와 nextCursor, nextAfter를 반환한다")
+    void getPowerUsers_whenHasNext_returnsNextCursorAndAfter() {
+        // given
+        Period period = Period.DAILY;
+        LocalDate baseDate = LocalDate.of(2026, 11, 24);
+        int size = 1;
 
-    PowerUser first = createPowerUser(period, baseDate, 1L, 85.0);
-    PowerUser second = createPowerUser(period, baseDate, 2L, 70.0);
-    Instant firstCreatedAt = Instant.parse("2026-11-24T01:00:00Z");
-    ReflectionTestUtils.setField(first, "id", UUID.randomUUID());
-    ReflectionTestUtils.setField(first, "createdAt", firstCreatedAt);
+        PowerUser first = createPowerUser(period, baseDate, 1L, 85.0);
+        PowerUser second = createPowerUser(period, baseDate, 2L, 70.0);
+        Instant firstCreatedAt = Instant.parse("2026-11-24T01:00:00Z");
+        ReflectionTestUtils.setField(first, "id", UUID.randomUUID());
+        ReflectionTestUtils.setField(first, "createdAt", firstCreatedAt);
 
-    PowerUserDto firstDto = new PowerUserDto(
-        first.getUserId(),
-        first.getNickname(),
-        first.getPeriod(),
-        first.getCreatedAt(),
-        first.getRank(),
-        first.getScore(),
-        first.getReviewScoreSum(),
-        first.getLikeCount(),
-        first.getCommentCount()
-    );
+        PowerUserDto firstDto = new PowerUserDto(
+                first.getUserId(),
+                first.getNickname(),
+                first.getPeriod(),
+                first.getCreatedAt(),
+                first.getRank(),
+                first.getScore(),
+                first.getReviewScoreSum(),
+                first.getLikeCount(),
+                first.getCommentCount()
+        );
 
-    given(powerUserRepository.findRankingWithCursorAsc(period, baseDate, null, PageRequest.of(0, size + 1)))
-        .willReturn(List.of(first, second));
-    given(powerUserMapper.toDto(first)).willReturn(firstDto);
+        given(powerUserRepository.findRankingWithCursorAsc(period, baseDate, null,
+                PageRequest.of(0, size + 1)))
+                .willReturn(List.of(first, second));
+        given(powerUserMapper.toDto(first)).willReturn(firstDto);
 
-    // when
-    CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
-        period, baseDate, null, "ASC", size
-    );
+        // when
+        CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
+                period, baseDate, null, "ASC", size
+        );
 
-    // then
-    assertThat(response.content()).hasSize(1);
-    assertThat(response.hasNext()).isTrue();
-    assertThat(response.nextCursor()).isEqualTo("1");
-    assertThat(response.nextAfter()).isEqualTo(firstCreatedAt);
-    assertThat(response.size()).isEqualTo(size);
-    then(powerUserMapper).shouldHaveNoMoreInteractions();
-  }
+        // then
+        assertThat(response.content()).hasSize(1);
+        assertThat(response.hasNext()).isTrue();
+        assertThat(response.nextCursor()).isEqualTo("1");
+        assertThat(response.nextAfter()).isEqualTo(firstCreatedAt);
+        assertThat(response.size()).isEqualTo(size);
+        then(powerUserMapper).shouldHaveNoMoreInteractions();
+    }
 
-  // [baseDate 미지정 시 최신 스냅샷 기준일 fallback]
-  @Test
-  @DisplayName("baseDate가 null이면 가장 최근 스냅샷 기준일로 파워 유저를 조회한다")
-  void getPowerUsers_whenBaseDateNull_usesLatestSnapshotBaseDate() {
-    // given
-    Period period = Period.ALL_TIME;
-    LocalDate latestBaseDate = LocalDate.of(2026, 11, 24);
-    int size = 1;
+    // [baseDate 미지정 시 최신 스냅샷 기준일 fallback]
+    @Test
+    @DisplayName("baseDate가 null이면 가장 최근 스냅샷 기준일로 파워 유저를 조회한다")
+    void getPowerUsers_whenBaseDateNull_usesLatestSnapshotBaseDate() {
+        // given
+        Period period = Period.ALL_TIME;
+        LocalDate latestBaseDate = LocalDate.of(2026, 11, 24);
+        int size = 1;
 
-    PowerUser latestHolder = createPowerUser(period, latestBaseDate, 1L, 40.0);
-    PowerUser first = createPowerUser(period, latestBaseDate, 1L, 95.0);
-    Instant firstCreatedAt = Instant.parse("2026-11-24T01:00:00Z");
-    ReflectionTestUtils.setField(first, "id", UUID.randomUUID());
-    ReflectionTestUtils.setField(first, "createdAt", firstCreatedAt);
+        PowerUser latestHolder = createPowerUser(period, latestBaseDate, 1L, 40.0);
+        PowerUser first = createPowerUser(period, latestBaseDate, 1L, 95.0);
+        Instant firstCreatedAt = Instant.parse("2026-11-24T01:00:00Z");
+        ReflectionTestUtils.setField(first, "id", UUID.randomUUID());
+        ReflectionTestUtils.setField(first, "createdAt", firstCreatedAt);
 
-    PowerUserDto firstDto = new PowerUserDto(
-        first.getUserId(),
-        first.getNickname(),
-        first.getPeriod(),
-        first.getCreatedAt(),
-        first.getRank(),
-        first.getScore(),
-        first.getReviewScoreSum(),
-        first.getLikeCount(),
-        first.getCommentCount()
-    );
+        PowerUserDto firstDto = new PowerUserDto(
+                first.getUserId(),
+                first.getNickname(),
+                first.getPeriod(),
+                first.getCreatedAt(),
+                first.getRank(),
+                first.getScore(),
+                first.getReviewScoreSum(),
+                first.getLikeCount(),
+                first.getCommentCount()
+        );
 
-    given(powerUserRepository.findTopByPeriodOrderByBaseDateDesc(period))
-        .willReturn(Optional.of(latestHolder));
-    given(powerUserRepository.findRankingWithCursorAsc(period, latestBaseDate, null, PageRequest.of(0, size + 1)))
-        .willReturn(List.of(first));
-    given(powerUserMapper.toDto(first)).willReturn(firstDto);
+        given(powerUserRepository.findTopByPeriodOrderByBaseDateDesc(period))
+                .willReturn(Optional.of(latestHolder));
+        given(powerUserRepository.findRankingWithCursorAsc(period, latestBaseDate, null,
+                PageRequest.of(0, size + 1)))
+                .willReturn(List.of(first));
+        given(powerUserMapper.toDto(first)).willReturn(firstDto);
 
-    // when
-    CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
-        period, null, null, "ASC", size
-    );
+        // when
+        CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
+                period, null, null, "ASC", size
+        );
 
-    // then
-    assertThat(response.content()).containsExactly(firstDto);
-    assertThat(response.hasNext()).isFalse();
-    assertThat(response.nextCursor()).isEqualTo("1");
-    assertThat(response.nextAfter()).isEqualTo(firstCreatedAt);
-    assertThat(response.size()).isEqualTo(size);
-  }
+        // then
+        assertThat(response.content()).containsExactly(firstDto);
+        assertThat(response.hasNext()).isFalse();
+        assertThat(response.nextCursor()).isEqualTo("1");
+        assertThat(response.nextAfter()).isEqualTo(firstCreatedAt);
+        assertThat(response.size()).isEqualTo(size);
+    }
 
-  // [baseDate 미지정이고 최신 스냅샷도 없을 때 빈 페이지 반환]
-  @Test
-  @DisplayName("baseDate가 null이고 스냅샷이 없으면 빈 페이지를 반환한다")
-  void getPowerUsers_whenBaseDateNullAndNoSnapshot_returnsEmptyPage() {
-    // given
-    Period period = Period.DAILY;
-    int size = 10;
+    // [baseDate 미지정이고 최신 스냅샷도 없을 때 빈 페이지 반환]
+    @Test
+    @DisplayName("baseDate가 null이고 스냅샷이 없으면 빈 페이지를 반환한다")
+    void getPowerUsers_whenBaseDateNullAndNoSnapshot_returnsEmptyPage() {
+        // given
+        Period period = Period.DAILY;
+        int size = 10;
 
-    given(powerUserRepository.findTopByPeriodOrderByBaseDateDesc(period))
-        .willReturn(Optional.empty());
+        given(powerUserRepository.findTopByPeriodOrderByBaseDateDesc(period))
+                .willReturn(Optional.empty());
 
-    // when
-    CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
-        period, null, null, "ASC", size
-    );
+        // when
+        CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
+                period, null, null, "ASC", size
+        );
 
-    // then
-    assertThat(response.content()).isEmpty();
-    assertThat(response.hasNext()).isFalse();
-    assertThat(response.nextCursor()).isNull();
-    assertThat(response.nextAfter()).isNull();
-    assertThat(response.size()).isEqualTo(size);
-    then(powerUserRepository).should(never()).findRankingWithCursorAsc(any(), any(), any(), any());
-    then(powerUserRepository).should(never()).findRankingWithCursorDesc(any(), any(), any(), any());
-  }
+        // then
+        assertThat(response.content()).isEmpty();
+        assertThat(response.hasNext()).isFalse();
+        assertThat(response.nextCursor()).isNull();
+        assertThat(response.nextAfter()).isNull();
+        assertThat(response.size()).isEqualTo(size);
+        then(powerUserRepository).should(never())
+                .findRankingWithCursorAsc(any(), any(), any(), any());
+        then(powerUserRepository).should(never())
+                .findRankingWithCursorDesc(any(), any(), any(), any());
+    }
 
-  @Test
-  @DisplayName("데이터가 없으면 빈 목록과 hasNext=false, null 커서를 반환한다")
-  void getPowerUsers_whenEmpty_returnsEmptyPage() {
-    // given
-    Period period = Period.MONTHLY;
-    LocalDate baseDate = LocalDate.of(2026, 11, 24);
-    int size = 10;
+    @Test
+    @DisplayName("데이터가 없으면 빈 목록과 hasNext=false, null 커서를 반환한다")
+    void getPowerUsers_whenEmpty_returnsEmptyPage() {
+        // given
+        Period period = Period.MONTHLY;
+        LocalDate baseDate = LocalDate.of(2026, 11, 24);
+        int size = 10;
 
-    given(powerUserRepository.findRankingWithCursorAsc(period, baseDate, null, PageRequest.of(0, size + 1)))
-        .willReturn(List.of());
+        given(powerUserRepository.findRankingWithCursorAsc(period, baseDate, null,
+                PageRequest.of(0, size + 1)))
+                .willReturn(List.of());
 
-    // when
-    CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
-        period, baseDate, null, "ASC", size
-    );
+        // when
+        CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
+                period, baseDate, null, "ASC", size
+        );
 
-    // then
-    assertThat(response.content()).isEmpty();
-    assertThat(response.hasNext()).isFalse();
-    assertThat(response.nextCursor()).isNull();
-    assertThat(response.nextAfter()).isNull();
-    assertThat(response.size()).isEqualTo(size);
-  }
+        // then
+        assertThat(response.content()).isEmpty();
+        assertThat(response.hasNext()).isFalse();
+        assertThat(response.nextCursor()).isNull();
+        assertThat(response.nextAfter()).isNull();
+        assertThat(response.size()).isEqualTo(size);
+    }
 
-  private PowerUser createPowerUser(
-      Period period,
-      LocalDate baseDate,
-      Long rank,
-      Double score
-  ) {
-    return PowerUser.builder()
-        .userId(UUID.randomUUID())
-        .nickname("파워유저")
-        .period(period)
-        .baseDate(baseDate)
-        .rank(rank)
-        .score(score)
-        .reviewScoreSum(40.0)
-        .likeCount(25L)
-        .commentCount(15L)
-        .build();
-  }
+    private PowerUser createPowerUser(
+            Period period,
+            LocalDate baseDate,
+            Long rank,
+            Double score
+    ) {
+        return PowerUser.builder()
+                .userId(UUID.randomUUID())
+                .nickname("파워유저")
+                .period(period)
+                .baseDate(baseDate)
+                .rank(rank)
+                .score(score)
+                .reviewScoreSum(40.0)
+                .likeCount(25L)
+                .commentCount(15L)
+                .build();
+    }
 }

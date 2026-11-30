@@ -14,63 +14,63 @@ import org.springframework.data.repository.query.Param;
 
 public interface PowerUserRepository extends JpaRepository<PowerUser, UUID> {
 
-  Optional<PowerUser> findTopByPeriodOrderByBaseDateDesc(Period period);
+    Optional<PowerUser> findTopByPeriodOrderByBaseDateDesc(Period period);
 
-  Optional<PowerUser> findByPeriodAndBaseDateAndUserId(
-      Period period,
-      LocalDate baseDate,
-      UUID userId
-  );
+    Optional<PowerUser> findByPeriodAndBaseDateAndUserId(
+            Period period,
+            LocalDate baseDate,
+            UUID userId
+    );
 
-  boolean existsByPeriodAndBaseDateAndUserId(
-      Period period,
-      LocalDate baseDate,
-      UUID userId
-  );
+    boolean existsByPeriodAndBaseDateAndUserId(
+            Period period,
+            LocalDate baseDate,
+            UUID userId
+    );
 
-  List<PowerUser> findAllByPeriodAndBaseDateOrderByRankAsc(
-      Period period,
-      LocalDate baseDate
-  );
+    List<PowerUser> findAllByPeriodAndBaseDateOrderByRankAsc(
+            Period period,
+            LocalDate baseDate
+    );
 
-  @Query("""
-      SELECT pu
-      FROM PowerUser pu
-      WHERE pu.period = :period
-        AND pu.baseDate = :baseDate
-        AND (:cursorRank IS NULL OR pu.rank > :cursorRank)
-      ORDER BY pu.rank ASC, pu.id ASC
-      """)
-  List<PowerUser> findRankingWithCursorAsc(
-      @Param("period") Period period,
-      @Param("baseDate") LocalDate baseDate,
-      @Param("cursorRank") Long cursorRank,
-      Pageable pageable
-  );
+    @Query("""
+            SELECT pu
+            FROM PowerUser pu
+            WHERE pu.period = :period
+              AND pu.baseDate = :baseDate
+              AND (:cursorRank IS NULL OR pu.rank > :cursorRank)
+            ORDER BY pu.rank ASC, pu.id ASC
+            """)
+    List<PowerUser> findRankingWithCursorAsc(
+            @Param("period") Period period,
+            @Param("baseDate") LocalDate baseDate,
+            @Param("cursorRank") Long cursorRank,
+            Pageable pageable
+    );
 
-  @Query("""
-      SELECT pu
-      FROM PowerUser pu
-      WHERE pu.period = :period
-        AND pu.baseDate = :baseDate
-        AND (:cursorRank IS NULL OR pu.rank < :cursorRank)
-      ORDER BY pu.rank DESC, pu.id DESC
-      """)
-  List<PowerUser> findRankingWithCursorDesc(
-      @Param("period") Period period,
-      @Param("baseDate") LocalDate baseDate,
-      @Param("cursorRank") Long cursorRank,
-      Pageable pageable
-  );
+    @Query("""
+            SELECT pu
+            FROM PowerUser pu
+            WHERE pu.period = :period
+              AND pu.baseDate = :baseDate
+              AND (:cursorRank IS NULL OR pu.rank < :cursorRank)
+            ORDER BY pu.rank DESC, pu.id DESC
+            """)
+    List<PowerUser> findRankingWithCursorDesc(
+            @Param("period") Period period,
+            @Param("baseDate") LocalDate baseDate,
+            @Param("cursorRank") Long cursorRank,
+            Pageable pageable
+    );
 
-  @Modifying(flushAutomatically = true, clearAutomatically = true)
-  @Query("""
-      DELETE FROM PowerUser pu
-      WHERE pu.period = :period
-        AND pu.baseDate = :baseDate
-      """)
-  void deleteAllByPeriodAndBaseDate(
-      @Param("period") Period period,
-      @Param("baseDate") LocalDate baseDate
-  );
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            DELETE FROM PowerUser pu
+            WHERE pu.period = :period
+              AND pu.baseDate = :baseDate
+            """)
+    void deleteAllByPeriodAndBaseDate(
+            @Param("period") Period period,
+            @Param("baseDate") LocalDate baseDate
+    );
 }
