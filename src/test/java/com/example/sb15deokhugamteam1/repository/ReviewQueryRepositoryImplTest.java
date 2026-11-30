@@ -4,6 +4,8 @@ package com.example.sb15deokhugamteam1.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.example.sb15deokhugamteam1.config.JpaConfig;
+import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
 import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.User;
@@ -22,7 +24,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest(properties = "spring.test.database.replace=NONE")
-@Import(ReviewQueryRepositoryImpl.class)
+@Import({JpaConfig.class, PostgresTestConfig.class,ReviewQueryRepositoryImpl.class})
 class ReviewQueryRepositoryImplTest {
 
     @Autowired

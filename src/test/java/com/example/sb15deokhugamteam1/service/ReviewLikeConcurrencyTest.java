@@ -13,21 +13,22 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import com.example.sb15deokhugamteam1.config.JpaConfig;
+import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
 import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.User;
-import com.example.sb15deokhugamteam1.repository.BookRepository;
-import com.example.sb15deokhugamteam1.repository.ReviewLikeRepository;
-import com.example.sb15deokhugamteam1.repository.ReviewRepository;
-import com.example.sb15deokhugamteam1.repository.UserRepository;
+import com.example.sb15deokhugamteam1.repository.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
+@Import({JpaConfig.class, PostgresTestConfig.class})
 class ReviewLikeConcurrencyTest {
 
     @Autowired
