@@ -18,8 +18,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
-// 오래된 알림 정리용 삭제 쿼리(deleteConfirmedBefore)를 실제 DB로 확인한다(Docker 필요).
-// "확인한 시각"은 알림의 updatedAt이다. 확인 처리할 때만 알림이 수정되기 때문이다.
+// 알림 삭제 쿼리 두 가지를 실제 DB로 확인한다(Docker 필요).
+//  - deleteConfirmedBefore: 오래된 알림 정리용. "확인한 시각"은 알림의 updatedAt이다(확인 처리할 때만 수정되므로)
+//  - deleteByUserId: 사용자 완전 삭제용. 그 사용자가 받은 알림을 모두 지운다
 @SpringBootTest
 @Import(PostgresTestConfig.class)
 @Transactional
@@ -106,5 +107,32 @@ public class NotificationRepositoryCleanupTest {
                 .setParameter("id", notification.getId())
                 .executeUpdate();
         return notification;
+    }
+
+    @Test
+    @DisplayName("사용자가 받은 알림만 확인 여부와 상관없이 모두 지우고 지운 개수를 돌려준다.")
+    void deletesAllNotificationsOfUserOnly() {
+        Notification ownerConfirmed = saveNotification(owner, true, THRESHOLD);
+        Notification ownerUnConfirmed = saveNotification(owner, false, THRESHOLD);
+        Notification othersNotification = saveNotification(other, false,THRESHOLD);
+
+        int deleted = notificationRepository.deleteByUserId(owner.getId());
+
+        assertThat(deleted).isEqualTo(2);
+        assertThat(notificationRepository.existsById(ownerConfirmed.getId())).isFalse();
+        assertThat(notificationRepository.existsById(ownerUnConfirmed.getId())).isFalse();
+        // 다른 사용자의 알림은 그대로 남아 있어야 한다.
+        assertThat(notificationRepository.existsById(othersNotification.getId())).isTrue();
+    }
+
+    @Test
+    @DisplayName("받은 알림이 없는 사용자는 0을 돌려주고 다른 알림은 건드리지 않는다.")
+    void deletesNothingWhenUserHasNoNotifications() {
+        Notification othersNotification = saveNotification(other, true, THRESHOLD);
+
+        int deleted = notificationRepository.deleteByUserId(owner.getId());
+
+        assertThat(deleted).isZero();
+        assertThat(notificationRepository.existsById(othersNotification.getId())).isTrue();
     }
 }
