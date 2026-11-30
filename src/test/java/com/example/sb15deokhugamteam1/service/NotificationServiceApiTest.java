@@ -173,6 +173,8 @@ public class NotificationServiceApiTest {
     @Test
     @DisplayName("본인의 알림이면 확인 상태를 바꾸고 변경된 알림을 돌려준다")
     void updateConfirmedChangesStatus() {
+        // 요청한 사용자는 탈퇴하지 않은 사용자다
+        givenUserExists();
         // 알림 주인(owner)의 id가 요청한 USER_ID와 같은 상황
         Notification notification = Notification.create(owner, review, MESSAGE);
         given(notificationRepository.findById(NOTIFICATION_ID)).willReturn(Optional.of(notification));
@@ -197,6 +199,7 @@ public class NotificationServiceApiTest {
     @Test
     @DisplayName("알림이 없으면 NotificationNotFoundException을 던진다")
     void updateConfirmedNotFound() {
+        givenUserExists();
         given(notificationRepository.findById(NOTIFICATION_ID)).willReturn(Optional.empty());
 
         assertThatThrownBy(() ->
@@ -207,6 +210,8 @@ public class NotificationServiceApiTest {
     @Test
     @DisplayName("다른 사람의 알림이면 NotificationForbiddenException을 던지고 상태를 바꾸지 않는다")
     void updateConfirmedForbidden() {
+        // 요청한 사람(OTHER_ID)도 탈퇴하지 않은 사용자라서, 사용자 확인은 통과하고 소유자 확인에서 막힌다
+        given(userRepository.findByIdAndDeletedAtIsNull(OTHER_ID)).willReturn(Optional.of(owner));
         // 알림 주인은 USER_ID인데, 요청한 사람은 OTHER_ID인 상황
         Notification notification = Notification.create(owner, review, MESSAGE);
         given(notificationRepository.findById(NOTIFICATION_ID)).willReturn(Optional.of(notification));
@@ -217,6 +222,18 @@ public class NotificationServiceApiTest {
                 .isInstanceOf(NotificationForbiddenException.class);
         // 예외가 난 뒤에도 알림은 아직 확인 전(false) 상태여야 한다
         assertThat(notification.getConfirmed()).isFalse();
+    }
+
+    @Test
+    @DisplayName("탈퇴한 사용자는 UserNotFoundException을 던지고 알림을 조회하거나 바꾸지 않는다.")
+    void updateConfirmedRejectsWithdrawnUser() {
+        // 탈퇴(논리 삭제)한 사용자는 findByIdAndDeletedAtIsNull이 빈 Optional을 돌려준다.
+        given(userRepository.findByIdAndDeletedAtIsNull(USER_ID)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> notificationService.updateConfirmed(NOTIFICATION_ID, USER_ID, new NotificationUpdateRequest(true)))
+                .isInstanceOf(UserNotFoundException.class);
+        // 사용자 확인에서 막혔으니 알림은 조회조차 하지 않아야 한다
+        then(notificationRepository).shouldHaveNoInteractions();
     }
 
     // ───────── 알림 전체 확인 처리 ─────────

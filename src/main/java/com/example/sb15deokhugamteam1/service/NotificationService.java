@@ -121,11 +121,11 @@ public class NotificationService {
         );
     }
 
-    /**
-     * 알림 하나의 확인 상태를 바꾼다. 알림이 없으면 404, 본인의 알림이 아니면 403
-     */
+    // 알림 하나의 확인 상태를 바꾼다. 탈퇴한 사용자면 404, 알림이 없으면 404, 본인의 알림이 아니면 403
     @Transactional
     public NotificationDto updateConfirmed(UUID notificationId, UUID userId, NotificationUpdateRequest request) {
+        // 탈퇴한 사용자는 알림을 바꿀 수 없다. 다른 알림 API(findAll, markAllAsRead)와 같은 기준이다
+        validateUserExists(userId);
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new NotificationNotFoundException(notificationId));
         // 요청한 사용자(헤더의 사용자 id)와 알림 주인이 다르면 막는다
@@ -139,9 +139,7 @@ public class NotificationService {
         return NotificationMapper.toDto(notification);
     }
 
-    /**
-     * 사용자의 안 읽은 알림을 한 번에 확인 처리한다. 알림을 하나씩 바꾸지 않고 UPDATE 한 번으로 처리한다
-     */
+    //사용자의 안 읽은 알림을 한 번에 확인 처리한다. 알림을 하나씩 바꾸지 않고 UPDATE 한 번으로 처리한다
     @Transactional
     public void markAllAsRead(UUID userId) {
         validateUserExists(userId);
