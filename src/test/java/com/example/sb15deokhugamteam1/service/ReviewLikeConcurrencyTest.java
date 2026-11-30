@@ -2,7 +2,6 @@
 package com.example.sb15deokhugamteam1.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -21,12 +20,12 @@ import com.example.sb15deokhugamteam1.repository.BookRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewLikeRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 class ReviewLikeConcurrencyTest {
@@ -49,6 +48,9 @@ class ReviewLikeConcurrencyTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Test
     void 동시에_좋아요를_요청해도_좋아요_개수와_데이터가_일치한다()
             throws Exception {
@@ -68,8 +70,10 @@ class ReviewLikeConcurrencyTest {
                         "테스트 설명",
                         "테스트 출판사",
                         LocalDate.of(2025, 1, 1),
-                        "978" + String.format("%010d",
-                                System.nanoTime() % 10_000_000_000L),
+                        "978" + String.format(
+                                "%010d",
+                                System.nanoTime() % 10_000_000_000L
+                        ),
                         null
                 )
         );
@@ -140,9 +144,22 @@ class ReviewLikeConcurrencyTest {
                     new TransactionTemplate(transactionManager);
 
             transactionTemplate.executeWithoutResult(status -> {
+                // 리뷰를 참조하는 알림 먼저 삭제
+                jdbcTemplate.update(
+                        "DELETE FROM notifications WHERE review_id = ?",
+                        reviewId
+                );
+
+                // 좋아요 삭제
                 reviewLikeRepository.deleteAllByReviewId(reviewId);
+
+                // 리뷰 삭제
                 reviewRepository.deleteById(reviewId);
+
+                // 사용자 삭제
                 userRepository.deleteById(userId);
+
+                // 도서 삭제
                 bookRepository.deleteById(book.getId());
             });
         }

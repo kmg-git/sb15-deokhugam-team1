@@ -1,4 +1,3 @@
-
 package com.example.sb15deokhugamteam1.service;
 
 import java.time.Instant;
@@ -18,6 +17,7 @@ import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.ReviewLike;
 import com.example.sb15deokhugamteam1.entity.User;
+import com.example.sb15deokhugamteam1.event.ReviewLikedEvent;
 import com.example.sb15deokhugamteam1.exception.review.InvalidReviewQueryException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewAlreadyExistsException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewForbiddenException;
@@ -30,12 +30,15 @@ import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
 
 import jakarta.persistence.EntityNotFoundException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class ReviewService {
 
     private final ReviewRepository reviewRepository;
@@ -43,20 +46,7 @@ public class ReviewService {
     private final UserRepository userRepository;
     private final ReviewQueryRepository reviewQueryRepository;
     private final ReviewLikeRepository reviewLikeRepository;
-
-    public ReviewService(
-            ReviewRepository reviewRepository,
-            BookRepository bookRepository,
-            UserRepository userRepository,
-            ReviewQueryRepository reviewQueryRepository,
-            ReviewLikeRepository reviewLikeRepository
-    ) {
-        this.reviewRepository = reviewRepository;
-        this.bookRepository = bookRepository;
-        this.userRepository = userRepository;
-        this.reviewQueryRepository = reviewQueryRepository;
-        this.reviewLikeRepository = reviewLikeRepository;
-    }
+    private final NotificationService notificationService;
 
     // 리뷰 등록
     @Transactional
@@ -403,18 +393,34 @@ public class ReviewService {
 
         if (existingLike.isPresent()) {
 
+            // 기존 좋아요 취소
             reviewLikeRepository.delete(existingLike.get());
             review.decreaseLikeCount();
+
             liked = false;
 
         } else {
 
+            // 새 좋아요 등록
             ReviewLike reviewLike = new ReviewLike(review, user);
             reviewLikeRepository.save(reviewLike);
+
             review.increaseLikeCount();
+
+            // 리뷰 작성자에게 좋아요 알림 생성
+            notificationService.notifyLike(
+                    new ReviewLikedEvent(
+                            review.getId(),
+                            review.getUser().getId(),
+                            user.getId(),
+                            user.getNickname()
+                    )
+            );
+
             liked = true;
         }
 
+        // 좋아요 등록과 취소 모두 DTO 반환
         return new ReviewLikeDto(reviewId, userId, liked);
     }
 }

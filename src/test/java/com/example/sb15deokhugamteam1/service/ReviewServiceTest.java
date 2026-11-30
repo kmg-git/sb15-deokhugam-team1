@@ -18,6 +18,7 @@ import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.ReviewLike;
 import com.example.sb15deokhugamteam1.entity.User;
+import com.example.sb15deokhugamteam1.event.ReviewLikedEvent;
 import com.example.sb15deokhugamteam1.exception.review.InvalidReviewQueryException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewAlreadyExistsException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewForbiddenException;
@@ -60,6 +61,9 @@ class ReviewServiceTest {
 
     @Mock
     private ReviewLikeRepository reviewLikeRepository;
+
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private ReviewService reviewService;
@@ -1203,6 +1207,8 @@ class ReviewServiceTest {
 
         verify(reviewLikeRepository).save(any(ReviewLike.class));
         verify(reviewLikeRepository, never()).delete(any(ReviewLike.class));
+        verify(notificationService).notifyLike(any(ReviewLikedEvent.class));
+
     }
 
     @Test
@@ -1236,6 +1242,9 @@ class ReviewServiceTest {
 
         verify(reviewLikeRepository).delete(existingLike);
         verify(reviewLikeRepository, never()).save(any(ReviewLike.class));
+        verify(notificationService, never())
+                .notifyLike(any(ReviewLikedEvent.class));
+
     }
 
     @Test
