@@ -29,4 +29,12 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from Notification n where n.confirmed = true and n.updatedAt < :threshold")
     int deleteConfirmedBefore(@Param("threshold") Instant threshold);
+
+    /**
+     * 사용자가 받은 알림을 모두 지우고, 지운 개수를 돌려준다. 사용자 완전 삭제 때 사용한다.
+     * 알림은 항상 리뷰 작성자에게만 가므로, 이 사용자의 리뷰에 걸린 알림도 함께 지워진다.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Notification n where n.user.id = :userId")
+    int deleteByUserId(@Param("userId") UUID userId);
 }
