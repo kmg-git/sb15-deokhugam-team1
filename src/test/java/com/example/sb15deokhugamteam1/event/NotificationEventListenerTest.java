@@ -30,7 +30,7 @@ public class NotificationEventListenerTest {
     NotificationService notificationService;
 
     @InjectMocks
-    NotificationEventListener notificationEventListener;
+    NotificationEventListener listener;
 
     // ───────── 좋아요 ─────────
 
@@ -57,9 +57,9 @@ public class NotificationEventListenerTest {
     @DisplayName("좋아요 알림 생성에 실패해도 예외를 던지지 않는다.")
     void handleReviewLikedSwallowsFailure() {
         ReviewLikedEvent event = new ReviewLikedEvent(REVIEW_ID, AUTHOR_ID, OTHER_ID, NICKNAME);
-        willthrow(new IllegalStateException("DB 오류")).given(notificationService).notifyLike(event);
+        willThrow(new IllegalStateException("DB 오류")).given(notificationService).notifyLike(event);
         // 알림은 부가 기능이라, 실패가 좋아요 요청 자체를 실패시키면 안 된다
-        assertThatcode(() ->
+        assertThatCode(() ->
                 listener.handleReviewLiked(event)).doesNotThrowAnyException();
     }
 
