@@ -38,11 +38,11 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(NotificationController.class)
 public class NotificationControllerTest {
 
-    private static final String NOTIFICATIONS_URL = "api/notifications";
+    private static final String NOTIFICATIONS_URL = "/api/notifications";
     private static final String NOTIFICATION_URL = NOTIFICATIONS_URL + "/{notificationId}";
     private static final String READ_ALL_URL = NOTIFICATIONS_URL + "/read-all";
     // 프론트엔드가 모든 요청에 로그인한 사용자 id를 담아 보내는 헤더
-    private static final String REQUEST_USER_ID = "Deokhugam-Request_User_ID";
+    private static final String REQUEST_USER_ID = "Deokhugam-Request-User-ID";
 
     private static final UUID USER_ID = UUID.randomUUID();
     private static final UUID NOTIFICATION_ID = UUID.randomUUID();
