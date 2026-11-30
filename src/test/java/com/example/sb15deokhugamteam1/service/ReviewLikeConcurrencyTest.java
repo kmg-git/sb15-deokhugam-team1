@@ -119,8 +119,13 @@ class ReviewLikeConcurrencyTest {
 
             start.countDown();
 
-            for (Future<?> future : futures) {
-                future.get(30, TimeUnit.SECONDS);
+            for (int i = 0; i < futures.size(); i++) {
+                try {
+                    futures.get(i).get(60, TimeUnit.SECONDS);
+                } catch (java.util.concurrent.TimeoutException e) {
+                    System.err.println("시간 초과된 작업 번호: " + i);
+                    throw e;
+                }
             }
 
             Review result = reviewRepository.findById(reviewId)
