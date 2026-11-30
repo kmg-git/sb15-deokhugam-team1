@@ -16,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @RestController
@@ -29,7 +30,7 @@ public class ReviewController {
     @GetMapping
     public ResponseEntity<ReviewPageResponse> search(
             @RequestHeader("Deokhugam-Request-User-ID") UUID requestUserId,
-            @ModelAttribute ReviewSearchRequest request
+           @Valid @ModelAttribute ReviewSearchRequest request
     ) {
         return ResponseEntity.ok(
                 reviewService.search(request, requestUserId)
@@ -112,4 +113,6 @@ public class ReviewController {
                 reviewService.toggleLike(reviewId, userId)
         );
     }
+
+
 }

@@ -291,9 +291,23 @@ class ReviewQueryRepositoryImplTest {
     ) {
         Review review = new Review(book, user, content, rating);
 
+        // INSERT 시 createdAt이 null이 되지 않도록 설정
         setAuditFields(review, createdAt);
 
         entityManager.persist(review);
+        entityManager.flush();
+
+        // 테스트에서 정렬 기준 날짜를 정확하게 지정
+        entityManager.createNativeQuery("""
+            UPDATE reviews
+            SET created_at = :createdAt,
+                updated_at = :updatedAt
+            WHERE id = :id
+            """)
+                .setParameter("createdAt", createdAt)
+                .setParameter("updatedAt", createdAt)
+                .setParameter("id", review.getId())
+                .executeUpdate();
     }
 
     private void setAuditFields(Object entity, Instant createdAt) {

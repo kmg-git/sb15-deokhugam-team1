@@ -18,6 +18,7 @@ import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.ReviewLike;
 import com.example.sb15deokhugamteam1.entity.User;
+import com.example.sb15deokhugamteam1.exception.review.InvalidReviewQueryException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewAlreadyExistsException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewForbiddenException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewNotFoundException;
@@ -276,7 +277,7 @@ public class ReviewService {
         int limit = request.getLimit() == null ? 50 : request.getLimit();
 
         if (limit <= 0) {
-            throw new IllegalArgumentException(
+            throw new InvalidReviewQueryException(
                     "조회 개수는 1 이상이어야 합니다."
             );
         }
@@ -288,7 +289,7 @@ public class ReviewService {
         }
 
         if (!orderBy.equals("createdAt") && !orderBy.equals("rating")) {
-            throw new IllegalArgumentException(
+            throw new InvalidReviewQueryException(
                     "지원하지 않는 정렬 기준입니다."
             );
         }
@@ -302,7 +303,7 @@ public class ReviewService {
         direction = direction.toUpperCase(Locale.ROOT);
 
         if (!direction.equals("ASC") && !direction.equals("DESC")) {
-            throw new IllegalArgumentException(
+            throw new InvalidReviewQueryException(
                     "지원하지 않는 정렬 방향입니다."
             );
         }

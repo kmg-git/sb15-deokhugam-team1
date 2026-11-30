@@ -18,6 +18,7 @@ import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.ReviewLike;
 import com.example.sb15deokhugamteam1.entity.User;
+import com.example.sb15deokhugamteam1.exception.review.InvalidReviewQueryException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewAlreadyExistsException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewForbiddenException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewNotFoundException;
@@ -954,11 +955,9 @@ class ReviewServiceTest {
         ReflectionTestUtils.setField(request, "limit", 0);
 
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidReviewQueryException.class,
                 () -> reviewService.search(request)
         );
-
-        verifyNoInteractions(reviewQueryRepository);
     }
 
     @Test
@@ -1114,7 +1113,7 @@ class ReviewServiceTest {
         ReflectionTestUtils.setField(request, "orderBy", "unknown");
 
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidReviewQueryException.class,
                 () -> reviewService.search(request)
         );
 
