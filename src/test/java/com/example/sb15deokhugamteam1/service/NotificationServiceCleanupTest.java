@@ -14,9 +14,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import static org.mockito.BDDMockito.then;
+import java.util.UUID;
 
-// 오래된 알림 정리 메서드(deleteExpiredConfirmed)를 확인한다. 알림 생성은 NotificationServiceTest,
-// 목록·확인 API는 NotificationServiceApiTest에 있다. 실제 삭제 쿼리는 NotificationRepositoryCleanupTest에서 확인한다.
+// 알림을 지우는 서비스 메서드 두 가지를 확인한다.
+//  - deleteExpiredConfirmed: 오래된 알림 정리(스케줄러가 호출)
+//  - deleteAllByUserId: 사용자 완전 삭제 때 그 사용자의 알림 삭제(사용자 파트가 호출)
+// 알림 생성은 NotificationServiceTest, 목록·확인 API는 NotificationServiceApiTest에 있다.
+// 실제 삭제 쿼리는 NotificationRepositoryCleanupTest에서 확인한다.
 @ExtendWith(MockitoExtension.class)
 public class NotificationServiceCleanupTest {
 
@@ -45,5 +50,18 @@ public class NotificationServiceCleanupTest {
         int deleted = notificationService.deleteExpiredConfirmed(NOW);
 
         assertThat(deleted).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("사용자의 알림을 모두 지우도록 요청하며, 사용자가 존재하는지는 확인하지 않는다.")
+    void deletesAllNotificationsOfUser() {
+        UUID userId = UUID.randomUUID();
+        given(notificationRepository.deleteByUserId(userId)).willReturn(4);
+
+        notificationService.deleteAllByUserId(userId);
+
+        then(notificationRepository).should().deleteByUserId(userId);
+        // 이미 탈퇴(논리 삭제)한 사용자의 알림도 지워야 하므로, 사용자 조회를 하지 않는다
+        then(userRepository).shouldHaveNoInteractions();
     }
 }

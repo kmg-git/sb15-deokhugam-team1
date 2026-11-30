@@ -88,4 +88,18 @@ public class NotificationService {
         return deleted;
     }
 
+    // ───────── 사용자 알림 삭제: 사용자 파트가 호출한다 ─────────
+
+    /**
+     * 사용자가 받은 알림을 모두 지운다. 사용자를 완전히 삭제하기 전에 사용자 파트가 부른다
+     * (알림 → 좋아요 → 댓글 → 리뷰 → 사용자 순서로 자식부터 지워야 오류가 나지 않는다).
+     * 사용자 삭제와 함께 성공하거나 실패해야 하므로 새 트랜잭션을 열지 않고, 호출한 쪽의 트랜잭션에 참여한다.
+     * 이미 탈퇴(논리 삭제)한 사용자의 알림도 지워야 해서, 사용자가 존재하는지는 확인하지 않는다.
+     */
+    @Transactional
+    public void deleteAllByUserId(UUID userId) {
+        int deleted = notificationRepository.deleteByUserId(userId);
+        log.info("사용자 알림 전체 삭제: userId={}, count={}", userId, deleted);
+    }
+
 }
