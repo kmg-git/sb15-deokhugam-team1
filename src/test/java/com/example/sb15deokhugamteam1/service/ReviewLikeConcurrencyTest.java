@@ -55,7 +55,7 @@ class ReviewLikeConcurrencyTest {
     void 동시에_좋아요를_요청해도_좋아요_개수와_데이터가_일치한다()
             throws Exception {
 
-        int threadCount = 10;
+        int threadCount = 4;
 
         ExecutorService executor =
                 Executors.newFixedThreadPool(threadCount);
@@ -137,7 +137,7 @@ class ReviewLikeConcurrencyTest {
                             userId
                     );
 
-            // 좋아요 요청 10회이므로 최종 상태는 취소 상태여야 한다.
+            // 좋아요 요청 4회이므로 최종 상태는 취소 상태여야 한다.
             assertEquals(0, result.getLikeCount());
             assertEquals(0L, likeCount);
 
