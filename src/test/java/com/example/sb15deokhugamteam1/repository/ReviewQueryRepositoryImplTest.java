@@ -24,7 +24,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest(properties = "spring.test.database.replace=NONE")
-@Import({JpaConfig.class, PostgresTestConfig.class,ReviewQueryRepositoryImpl.class})
+@Import({
+        JpaConfig.class,
+        PostgresTestConfig.class,
+        ReviewQueryRepositoryImpl.class
+})
 class ReviewQueryRepositoryImplTest {
 
     @Autowired
@@ -35,6 +39,9 @@ class ReviewQueryRepositoryImplTest {
 
     private UUID userId;
     private UUID bookId;
+
+    private static final String TEST_PASSWORD =
+            "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
     @BeforeEach
     void setUp() {
@@ -50,20 +57,16 @@ class ReviewQueryRepositoryImplTest {
                 null
         );
 
-        User user = new User(
+        User user = createTestUser(
                 "test@example.com",
                 "테스트유저",
-                "password"
+                now
         );
 
-        // JPA Auditing에 의존하지 않고 생성일을 직접 설정
         setAuditFields(book, now);
-        setAuditFields(user, now);
 
         entityManager.persist(book);
-        entityManager.persist(user);
         entityManager.flush();
-        entityManager.clear();
 
         userId = user.getId();
         bookId = book.getId();
@@ -76,17 +79,29 @@ class ReviewQueryRepositoryImplTest {
                 Instant.parse("2026-11-25T10:00:00Z")
         );
 
+        User secondUser = createTestUser(
+                "second@example.com",
+                "두번째유저",
+                now
+        );
+
         saveReview(
                 book,
-                user,
+                secondUser,
                 "두 번째 리뷰",
                 4,
                 Instant.parse("2026-11-26T10:00:00Z")
         );
 
+        User thirdUser = createTestUser(
+                "third@example.com",
+                "세번째유저",
+                now
+        );
+
         saveReview(
                 book,
-                user,
+                thirdUser,
                 "세 번째 리뷰",
                 5,
                 Instant.parse("2026-11-27T10:00:00Z")
@@ -243,14 +258,15 @@ class ReviewQueryRepositoryImplTest {
                         1
                 )
         ).isInstanceOf(InvalidReviewQueryException.class)
-                .satisfies(exception -> assertThat(((InvalidReviewQueryException) exception).getDetails())
-                        .containsEntry(
+                .satisfies(exception ->
+                        assertThat(
+                                ((InvalidReviewQueryException) exception).getDetails()
+                        ).containsEntry(
                                 "reason",
                                 "평점 커서는 1~5 범위만 허용합니다."
                         )
                 );
     }
-
 
     @Test
     @DisplayName("커서와 보조 커서가 일치하지 않으면 예외가 발생한다")
@@ -274,14 +290,32 @@ class ReviewQueryRepositoryImplTest {
                 )
         ).isInstanceOf(InvalidReviewQueryException.class)
                 .satisfies(exception ->
-                                assertThat(((InvalidReviewQueryException) exception).getDetails())
-                                        .containsEntry(
-                                                "reason",
-                                                "커서와 보조 커서가 일치하지 않습니다."
-                                        )
-                        );
+                        assertThat(
+                                ((InvalidReviewQueryException) exception).getDetails()
+                        ).containsEntry(
+                                "reason",
+                                "커서와 보조 커서가 일치하지 않습니다."
+                        )
+                );
+    }
 
+    private User createTestUser(
+            String email,
+            String nickname,
+            Instant createdAt
+    ) {
+        User user = new User(
+                email,
+                nickname,
+                TEST_PASSWORD
+        );
 
+        setAuditFields(user, createdAt);
+
+        entityManager.persist(user);
+        entityManager.flush();
+
+        return user;
     }
 
     private void saveReview(
@@ -293,19 +327,17 @@ class ReviewQueryRepositoryImplTest {
     ) {
         Review review = new Review(book, user, content, rating);
 
-        // INSERT 시 createdAt이 null이 되지 않도록 설정
         setAuditFields(review, createdAt);
 
         entityManager.persist(review);
         entityManager.flush();
 
-        // 테스트에서 정렬 기준 날짜를 정확하게 지정
         entityManager.createNativeQuery("""
-            UPDATE reviews
-            SET created_at = :createdAt,
-                updated_at = :updatedAt
-            WHERE id = :id
-            """)
+                UPDATE reviews
+                SET created_at = :createdAt,
+                    updated_at = :updatedAt
+                WHERE id = :id
+                """)
                 .setParameter("createdAt", createdAt)
                 .setParameter("updatedAt", createdAt)
                 .setParameter("id", review.getId())
