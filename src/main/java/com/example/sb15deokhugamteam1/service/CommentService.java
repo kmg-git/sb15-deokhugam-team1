@@ -46,6 +46,8 @@ public class CommentService {
 
         Comment comment = commentRepository.saveAndFlush(new Comment(review, author, request.content()));
         review.increaseCommentCount();
+        eventPublisher.publishEvent(new CommentCreatedEvent(
+                review.getId(), review.getUser().getId(), author.getId(), author.getNickname()));
         return commentMapper.toDto(comment);
     }
 
