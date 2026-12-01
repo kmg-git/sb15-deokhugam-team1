@@ -5,6 +5,11 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.UUID;
 
 @Entity
 @Table(
@@ -19,6 +24,13 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ReviewLike extends BaseEntity {
+
+    public static ReviewLike create(Review review, User user) {
+        ReviewLike reviewLike = new ReviewLike();
+        reviewLike.review = review;
+        reviewLike.user = user;
+        return reviewLike;
+    }
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "review_id", nullable = false)
@@ -38,4 +50,5 @@ public class ReviewLike extends BaseEntity {
         this.review = review;
         this.user = user;
     }
+
 }
