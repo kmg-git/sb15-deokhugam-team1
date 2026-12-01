@@ -1,36 +1,31 @@
 package com.example.sb15deokhugamteam1.repository;
 
-
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.then;
-import static org.mockito.BDDMockito.willThrow;
 
-import com.example.sb15deokhugamteam1.config.JpaConfig;
 import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PopularReview;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Transactional;
 
-@ExtendWith(MockitoExtension.class)
+@SpringBootTest
+@Import(PostgresTestConfig.class)
+@Transactional
 class PopularReviewRepositoryTest {
 
-    @Mock
+    @Autowired
     private PopularReviewRepository popularReviewRepository;
 
     @Test
@@ -47,28 +42,14 @@ class PopularReviewRepositoryTest {
                 1L,
                 88.0
         );
-        PopularReview persisted = createPopularReview(
-                reviewId,
-                popularReview.getBookId(),
-                popularReview.getUserId(),
-                Period.DAILY,
-                LocalDate.of(2026, 11, 24),
-                1L,
-                88.0
-        );
-        ReflectionTestUtils.setField(persisted, "id", UUID.randomUUID());
-        ReflectionTestUtils.setField(persisted, "createdAt", Instant.now());
-
-        given(popularReviewRepository.save(popularReview)).willReturn(persisted);
 
         // when
-        PopularReview saved = popularReviewRepository.save(popularReview);
+        PopularReview saved = popularReviewRepository.saveAndFlush(popularReview);
 
         // then
         assertThat(saved.getId()).isNotNull();
         assertThat(saved.getCreatedAt()).isNotNull();
         assertThat(saved.getReviewId()).isEqualTo(reviewId);
-        then(popularReviewRepository).should().save(popularReview);
     }
 
     @Test
@@ -82,15 +63,7 @@ class PopularReviewRepositoryTest {
                 reviewId, UUID.randomUUID(), UUID.randomUUID(), Period.DAILY, baseDate, 1L, 90.0
         );
 
-        given(popularReviewRepository.findByPeriodAndBaseDateAndReviewId(Period.DAILY, baseDate,
-                reviewId))
-                .willReturn(Optional.of(popularReview));
-        given(popularReviewRepository.existsByPeriodAndBaseDateAndReviewId(Period.DAILY, baseDate,
-                reviewId))
-                .willReturn(true);
-        given(popularReviewRepository.existsByPeriodAndBaseDateAndReviewId(Period.DAILY, baseDate,
-                missingReviewId))
-                .willReturn(false);
+        popularReviewRepository.saveAndFlush(popularReview);
 
         // when
         Optional<PopularReview> found = popularReviewRepository.findByPeriodAndBaseDateAndReviewId(
@@ -131,12 +104,7 @@ class PopularReviewRepositoryTest {
                 3L, 70.0
         );
 
-        given(popularReviewRepository.findRankingWithCursorAsc(Period.WEEKLY, baseDate, null,
-                firstPageable))
-                .willReturn(List.of(review1));
-        given(popularReviewRepository.findRankingWithCursorAsc(Period.WEEKLY, baseDate, 1L,
-                secondPageable))
-                .willReturn(List.of(review2, review3));
+        popularReviewRepository.saveAllAndFlush(List.of(review1, review2, review3));
 
         // when
         List<PopularReview> firstPage = popularReviewRepository.findRankingWithCursorAsc(
@@ -156,17 +124,18 @@ class PopularReviewRepositoryTest {
     void save_duplicateUniqueKey_throwsDataIntegrityViolationException() {
         // given
         LocalDate baseDate = LocalDate.of(2026, 11, 24);
+        UUID reviewId = UUID.randomUUID();
+        popularReviewRepository.saveAndFlush(createPopularReview(
+                reviewId, UUID.randomUUID(), UUID.randomUUID(), Period.DAILY, baseDate, 1L,
+                80.0
+        ));
         PopularReview duplicate = createPopularReview(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), Period.DAILY, baseDate, 2L,
+                reviewId, UUID.randomUUID(), UUID.randomUUID(), Period.DAILY, baseDate, 2L,
                 80.0
         );
 
-        willThrow(DataIntegrityViolationException.class)
-                .given(popularReviewRepository)
-                .save(duplicate);
-
         // when & then
-        assertThatThrownBy(() -> popularReviewRepository.save(duplicate))
+        assertThatThrownBy(() -> popularReviewRepository.saveAndFlush(duplicate))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -184,9 +153,7 @@ class PopularReviewRepositoryTest {
                 2L, 80.0
         );
 
-        given(popularReviewRepository.findAllByPeriodAndBaseDateOrderByRankAsc(Period.ALL_TIME,
-                baseDate))
-                .willReturn(List.of(review1, review2));
+        popularReviewRepository.saveAllAndFlush(List.of(review1, review2));
 
         // when
         List<PopularReview> ordered = popularReviewRepository.findAllByPeriodAndBaseDateOrderByRankAsc(
@@ -196,8 +163,9 @@ class PopularReviewRepositoryTest {
 
         // then
         assertThat(ordered).extracting(PopularReview::getRank).containsExactly(1L, 2L);
-        then(popularReviewRepository).should()
-                .deleteAllByPeriodAndBaseDate(Period.ALL_TIME, baseDate);
+        assertThat(popularReviewRepository.findAllByPeriodAndBaseDateOrderByRankAsc(
+                Period.ALL_TIME, baseDate))
+                .isEmpty();
     }
 
     // 테스트용 PopularReview 생성 헬퍼 메서드

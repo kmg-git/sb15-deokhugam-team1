@@ -1,34 +1,31 @@
 package com.example.sb15deokhugamteam1.repository;
 
-import com.example.sb15deokhugamteam1.config.JpaConfig;
-import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.then;
-import static org.mockito.BDDMockito.willThrow;
 
+import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PopularBook;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Transactional;
 
-@ExtendWith(MockitoExtension.class)
+@SpringBootTest
+@Import(PostgresTestConfig.class)
+@Transactional
 class PopularBookRepositoryTest {
 
-    @Mock
+    @Autowired
     private PopularBookRepository popularBookRepository;
 
     @Test
@@ -44,27 +41,14 @@ class PopularBookRepositoryTest {
                 1L,
                 98.5
         );
-        PopularBook persisted = createPopularBook(
-                bookId,
-                "클린 코드",
-                Period.DAILY,
-                LocalDate.of(2026, 11, 24),
-                1L,
-                98.5
-        );
-        ReflectionTestUtils.setField(persisted, "id", UUID.randomUUID());
-        ReflectionTestUtils.setField(persisted, "createdAt", Instant.now());
-
-        given(popularBookRepository.save(popularBook)).willReturn(persisted);
 
         // when
-        PopularBook saved = popularBookRepository.save(popularBook);
+        PopularBook saved = popularBookRepository.saveAndFlush(popularBook);
 
         // then
         assertThat(saved.getId()).isNotNull();
         assertThat(saved.getCreatedAt()).isNotNull();
         assertThat(saved.getBookId()).isEqualTo(bookId);
-        then(popularBookRepository).should().save(popularBook);
     }
 
     @Test
@@ -77,15 +61,7 @@ class PopularBookRepositoryTest {
         PopularBook popularBook = createPopularBook(bookId, "오브젝트", Period.WEEKLY, baseDate, 1L,
                 90.0);
 
-        given(popularBookRepository.findByPeriodAndBaseDateAndBookId(Period.WEEKLY, baseDate,
-                bookId))
-                .willReturn(Optional.of(popularBook));
-        given(popularBookRepository.existsByPeriodAndBaseDateAndBookId(Period.WEEKLY, baseDate,
-                bookId))
-                .willReturn(true);
-        given(popularBookRepository.existsByPeriodAndBaseDateAndBookId(Period.WEEKLY, baseDate,
-                missingBookId))
-                .willReturn(false);
+        popularBookRepository.saveAndFlush(popularBook);
 
         // when
         Optional<PopularBook> found = popularBookRepository.findByPeriodAndBaseDateAndBookId(
@@ -120,12 +96,7 @@ class PopularBookRepositoryTest {
         PopularBook book3 = createPopularBook(UUID.randomUUID(), "도서3", Period.DAILY, baseDate, 3L,
                 75.0);
 
-        given(popularBookRepository.findRankingWithCursorAsc(Period.DAILY, baseDate, null,
-                firstPageable))
-                .willReturn(List.of(book1, book2));
-        given(popularBookRepository.findRankingWithCursorAsc(Period.DAILY, baseDate, 2L,
-                secondPageable))
-                .willReturn(List.of(book3));
+        popularBookRepository.saveAllAndFlush(List.of(book1, book2, book3));
 
         // when
         List<PopularBook> firstPage = popularBookRepository.findRankingWithCursorAsc(
@@ -146,15 +117,13 @@ class PopularBookRepositoryTest {
         // given
         LocalDate baseDate = LocalDate.of(2026, 11, 24);
         UUID bookId = UUID.randomUUID();
+        popularBookRepository.saveAndFlush(createPopularBook(bookId, "도서1 중복", Period.DAILY, baseDate, 1L,
+                80.0));
         PopularBook duplicate = createPopularBook(bookId, "도서1 중복", Period.DAILY, baseDate, 2L,
                 80.0);
 
-        willThrow(DataIntegrityViolationException.class)
-                .given(popularBookRepository)
-                .save(duplicate);
-
         // when & then
-        assertThatThrownBy(() -> popularBookRepository.save(duplicate))
+        assertThatThrownBy(() -> popularBookRepository.saveAndFlush(duplicate))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -168,9 +137,7 @@ class PopularBookRepositoryTest {
         PopularBook book2 = createPopularBook(UUID.randomUUID(), "도서2", Period.MONTHLY, baseDate,
                 2L, 80.0);
 
-        given(popularBookRepository.findAllByPeriodAndBaseDateOrderByRankAsc(Period.MONTHLY,
-                baseDate))
-                .willReturn(List.of(book1, book2));
+        popularBookRepository.saveAllAndFlush(List.of(book1, book2));
 
         // when
         List<PopularBook> ordered = popularBookRepository.findAllByPeriodAndBaseDateOrderByRankAsc(
@@ -180,7 +147,9 @@ class PopularBookRepositoryTest {
 
         // then
         assertThat(ordered).extracting(PopularBook::getRank).containsExactly(1L, 2L);
-        then(popularBookRepository).should().deleteAllByPeriodAndBaseDate(Period.MONTHLY, baseDate);
+        assertThat(popularBookRepository.findAllByPeriodAndBaseDateOrderByRankAsc(
+                Period.MONTHLY, baseDate))
+                .isEmpty();
     }
 
     // 테스트용 PopularBook 생성 헬퍼 메서드

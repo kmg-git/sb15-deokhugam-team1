@@ -2,33 +2,30 @@ package com.example.sb15deokhugamteam1.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.then;
-import static org.mockito.BDDMockito.willThrow;
 
-import com.example.sb15deokhugamteam1.config.JpaConfig;
 import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PowerUser;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Transactional;
 
-@ExtendWith(MockitoExtension.class)
+@SpringBootTest
+@Import(PostgresTestConfig.class)
+@Transactional
 class PowerUserRepositoryTest {
 
-    @Mock
+    @Autowired
     private PowerUserRepository powerUserRepository;
 
     @Test
@@ -44,27 +41,14 @@ class PowerUserRepositoryTest {
                 1L,
                 92.0
         );
-        PowerUser persisted = createPowerUser(
-                userId,
-                "파워유저1",
-                Period.DAILY,
-                LocalDate.of(2026, 11, 24),
-                1L,
-                92.0
-        );
-        ReflectionTestUtils.setField(persisted, "id", UUID.randomUUID());
-        ReflectionTestUtils.setField(persisted, "createdAt", Instant.now());
-
-        given(powerUserRepository.save(powerUser)).willReturn(persisted);
 
         // when
-        PowerUser saved = powerUserRepository.save(powerUser);
+        PowerUser saved = powerUserRepository.saveAndFlush(powerUser);
 
         // then
         assertThat(saved.getId()).isNotNull();
         assertThat(saved.getCreatedAt()).isNotNull();
         assertThat(saved.getUserId()).isEqualTo(userId);
-        then(powerUserRepository).should().save(powerUser);
     }
 
     @Test
@@ -76,14 +60,7 @@ class PowerUserRepositoryTest {
         UUID missingUserId = UUID.randomUUID();
         PowerUser powerUser = createPowerUser(userId, "유저A", Period.DAILY, baseDate, 1L, 90.0);
 
-        given(powerUserRepository.findByPeriodAndBaseDateAndUserId(Period.DAILY, baseDate, userId))
-                .willReturn(Optional.of(powerUser));
-        given(powerUserRepository.existsByPeriodAndBaseDateAndUserId(Period.DAILY, baseDate,
-                userId))
-                .willReturn(true);
-        given(powerUserRepository.existsByPeriodAndBaseDateAndUserId(Period.DAILY, baseDate,
-                missingUserId))
-                .willReturn(false);
+        powerUserRepository.saveAndFlush(powerUser);
 
         // when
         Optional<PowerUser> found = powerUserRepository.findByPeriodAndBaseDateAndUserId(
@@ -118,12 +95,7 @@ class PowerUserRepositoryTest {
         PowerUser user3 = createPowerUser(UUID.randomUUID(), "유저3", Period.WEEKLY, baseDate, 3L,
                 70.0);
 
-        given(powerUserRepository.findRankingWithCursorAsc(Period.WEEKLY, baseDate, null,
-                firstPageable))
-                .willReturn(List.of(user1));
-        given(powerUserRepository.findRankingWithCursorAsc(Period.WEEKLY, baseDate, 1L,
-                secondPageable))
-                .willReturn(List.of(user2, user3));
+        powerUserRepository.saveAllAndFlush(List.of(user1, user2, user3));
 
         // when
         List<PowerUser> firstPage = powerUserRepository.findRankingWithCursorAsc(
@@ -143,16 +115,16 @@ class PowerUserRepositoryTest {
     void save_duplicateUniqueKey_throwsDataIntegrityViolationException() {
         // given
         LocalDate baseDate = LocalDate.of(2026, 11, 24);
+        UUID userId = UUID.randomUUID();
+        powerUserRepository.saveAndFlush(createPowerUser(
+                userId, "유저1 중복", Period.DAILY, baseDate, 1L, 80.0
+        ));
         PowerUser duplicate = createPowerUser(
-                UUID.randomUUID(), "유저1 중복", Period.DAILY, baseDate, 2L, 80.0
+                userId, "유저1 중복", Period.DAILY, baseDate, 2L, 80.0
         );
 
-        willThrow(DataIntegrityViolationException.class)
-                .given(powerUserRepository)
-                .save(duplicate);
-
         // when & then
-        assertThatThrownBy(() -> powerUserRepository.save(duplicate))
+        assertThatThrownBy(() -> powerUserRepository.saveAndFlush(duplicate))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -166,9 +138,7 @@ class PowerUserRepositoryTest {
         PowerUser user2 = createPowerUser(UUID.randomUUID(), "유저2", Period.MONTHLY, baseDate, 2L,
                 80.0);
 
-        given(powerUserRepository.findAllByPeriodAndBaseDateOrderByRankAsc(Period.MONTHLY,
-                baseDate))
-                .willReturn(List.of(user1, user2));
+        powerUserRepository.saveAllAndFlush(List.of(user1, user2));
 
         // when
         List<PowerUser> ordered = powerUserRepository.findAllByPeriodAndBaseDateOrderByRankAsc(
@@ -178,7 +148,9 @@ class PowerUserRepositoryTest {
 
         // then
         assertThat(ordered).extracting(PowerUser::getRank).containsExactly(1L, 2L);
-        then(powerUserRepository).should().deleteAllByPeriodAndBaseDate(Period.MONTHLY, baseDate);
+        assertThat(powerUserRepository.findAllByPeriodAndBaseDateOrderByRankAsc(
+                Period.MONTHLY, baseDate))
+                .isEmpty();
     }
 
     // 테스트용 PowerUser 생성 헬퍼 메서드
