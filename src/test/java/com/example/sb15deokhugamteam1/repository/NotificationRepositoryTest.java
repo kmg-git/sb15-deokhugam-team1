@@ -1,6 +1,5 @@
 package com.example.sb15deokhugamteam1.repository;
 
-import com.example.sb15deokhugamteam1.config.JpaConfig;
 import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
 import com.example.sb15deokhugamteam1.dto.response.NotificationDto;
 import com.example.sb15deokhugamteam1.entity.Book;
@@ -12,9 +11,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Sort;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -22,9 +22,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DataJpaTest(properties = {
-        "spring.test.database.replace=NONE", "spring.jpa.hibernate.ddl-auto=none", "spring.sql.init.mode=always"})
-@Import({JpaConfig.class, PostgresTestConfig.class})
+@SpringBootTest
+@Import(PostgresTestConfig.class)
+@Transactional
 public class NotificationRepositoryTest {
 
     // schema.sql이 password를 60자 이상으로 검사한다.
