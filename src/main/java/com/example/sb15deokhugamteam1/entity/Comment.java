@@ -4,7 +4,7 @@ package com.example.sb15deokhugamteam1.entity;
 import jakarta.persistence.*;
 import lombok.Getter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Table(name = "comments")
 @Entity
@@ -23,8 +23,28 @@ public class Comment extends BaseUpdatableEntity{
     private String content;
 
     @Column
-    private LocalDateTime DeletedAt;
+    private Instant deletedAt;
 
     protected Comment(){}
+
+    public Comment(Review review, User user, String content) {
+        this.review = review;
+        this.user = user;
+        this.content = content;
+    }
+
+    public boolean isDeleted(){
+        return deletedAt==null ? false : true;
+    }
+
+    public void updateContent(String content) {
+        this.content = content;
+    }
+
+    public void softDelete() {
+        this.deletedAt = Instant.now();
+    }
+
+
 
 }
