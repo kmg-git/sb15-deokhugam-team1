@@ -2,6 +2,7 @@ package com.example.sb15deokhugamteam1.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.sb15deokhugamteam1.config.JpaConfig;
 import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
 import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Notification;
@@ -14,16 +15,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.transaction.annotation.Transactional;
 
 // 알림 삭제 쿼리 두 가지를 실제 DB로 확인한다(Docker 필요).
 //  - deleteConfirmedBefore: 오래된 알림 정리용. "확인한 시각"은 알림의 updatedAt이다(확인 처리할 때만 수정되므로)
 //  - deleteByUserId: 사용자 완전 삭제용. 그 사용자가 받은 알림을 모두 지운다
-@SpringBootTest
-@Import(PostgresTestConfig.class)
-@Transactional
+@DataJpaTest(properties = {
+        "spring.test.database.replace=NONE", "spring.jpa.hibernate.ddl-auto=none", "spring.sql.init.mode=always"})
+@Import({JpaConfig.class, PostgresTestConfig.class})
 public class NotificationRepositoryCleanupTest {
 
     // 삭제 기준 시각. 이보다 먼저 확인한 알림만 삭제 대상이다(기준 시각과 같으면 남긴다)
@@ -31,6 +31,7 @@ public class NotificationRepositoryCleanupTest {
     private static final Instant JUST_BEFORE = THRESHOLD.minusSeconds(1);
     private static final Instant JUST_AFTER = THRESHOLD.plusSeconds(1);
     private static final long ONE_DAY_SECONDS = 24 * 60 * 60;
+    private static final String HASH = "$2a$10$" + "a".repeat(53);
 
     @Autowired
     NotificationRepository notificationRepository;
@@ -53,8 +54,8 @@ public class NotificationRepositoryCleanupTest {
 
     @BeforeEach
     void setUp() {
-        owner = userRepository.save(new User("owner@test.com", "소유자", "password"));
-        other = userRepository.save(new User("other@test.com", "다른 사람", "password"));
+        owner = userRepository.save(new User("owner@test.com", "소유자", HASH));
+        other = userRepository.save(new User("other@test.com", "다른 사람", HASH));
         Book book = bookRepository.save(new Book("제목", "저자", "설명", "출판사",
                  LocalDate.of(2026, 1, 1), null, null));
         review = reviewRepository.save(new Review(book, owner, "리뷰 내용", 5));

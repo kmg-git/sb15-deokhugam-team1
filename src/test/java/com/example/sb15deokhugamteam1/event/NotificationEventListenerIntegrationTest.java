@@ -36,12 +36,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 // 클래스에 @Transactional을 붙이지 않는다. 붙이면 테스트가 끝날 때까지 커밋되지 않아 AFTER_COMMIT을 확인할 수 없다.
 // 대신 실제로 커밋된 데이터를 @AfterEach에서 직접 지운다.
 
-@SpringBootTest
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "spring.sql.init.mode=always"})
 @Import(PostgresTestConfig.class)
 public class NotificationEventListenerIntegrationTest {
 
     // 정리할 때 알림을 한 번에 가져올 최대 개수(이 테스트에서 만드는 알림은 몇 개 안 된다)
     private static final int CLEANUP_LIMIT = 100;
+    private static final String HASH = "$2a$10$" + "a".repeat(53);
 
     @Autowired
     ApplicationEventPublisher eventPublisher;
@@ -75,8 +76,8 @@ public class NotificationEventListenerIntegrationTest {
 
         // 실제로 커밋되는 데이터라서, 다른 테스트와 겹치지 않도록 이메일·닉네임에 임의의 값을 붙인다
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        author = userRepository.save(new User("author-" + suffix + "@test.com", "작성자" + suffix, "password"));
-        actor = userRepository.save(new User("actor-" + suffix + "@test.com", "행동자" + suffix, "password"));
+        author = userRepository.save(new User("author-" + suffix + "@test.com", "작성자" + suffix, HASH));
+        actor = userRepository.save(new User("actor-" + suffix + "@test.com", "행동자" + suffix, HASH));
         book = bookRepository.save(
                 new Book("제목", "저자", "설명", "출판사", LocalDate.of(2026, 1, 1), null, null));
         review = reviewRepository.save(new Review(book, author, "리뷰 내용", 5));

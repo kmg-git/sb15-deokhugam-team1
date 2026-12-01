@@ -1,5 +1,6 @@
 package com.example.sb15deokhugamteam1.repository;
 
+import com.example.sb15deokhugamteam1.config.JpaConfig;
 import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
 import com.example.sb15deokhugamteam1.dto.response.NotificationDto;
 import com.example.sb15deokhugamteam1.entity.Book;
@@ -11,10 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Sort;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -22,9 +22,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
-@Import(PostgresTestConfig.class)
-@Transactional
+@DataJpaTest(properties = {
+        "spring.test.database.replace=NONE", "spring.jpa.hibernate.ddl-auto=none", "spring.sql.init.mode=always"})
+@Import({JpaConfig.class, PostgresTestConfig.class})
 public class NotificationRepositoryTest {
 
     private static final Instant T1 = Instant.parse("2026-11-26T01:00:00Z");
@@ -32,6 +32,8 @@ public class NotificationRepositoryTest {
     private static final Instant T3 = Instant.parse("2026-11-26T03:00:00Z");
     private static final Instant NOW = Instant.parse("2030-01-01T00:00:00Z");
     private static final int LIMIT = 10;
+    // schema.sql이 password를 60자 이상으로 검사해서, BCrypt 해시 모양의 값을 쓴다
+    private static final String HASH = "$2a$10$" + "a".repeat(53);
 
     @Autowired
     NotificationRepository notificationRepository;
@@ -55,12 +57,14 @@ public class NotificationRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        owner = userRepository.save(new User("owner@test.com", "소유자", "password"));
-        other = userRepository.save(new User("other@test.com", "다른사람", "password"));
+        owner = userRepository.save(new User("owner@test.com", "소유자", HASH));
+        other = userRepository.save(new User("other@test.com", "다른사람", HASH));
         Book book = bookRepository.save(
                 new Book("제목", "저자", "설명", "출판사", LocalDate.of(2026, 1, 1), null, null));
+        Book secondBook = bookRepository.save(
+                new Book("다른 제목", "저자", "설명", "출판사", LocalDate.of(2026, 1, 1), null, null));
         firstReview = reviewRepository.save(new Review(book, owner, "첫 번째 리뷰", 5));
-        secondReview = reviewRepository.save(new Review(book, owner, "두 번째 리뷰", 4));
+        secondReview = reviewRepository.save(new Review(secondBook, owner, "두 번째 리뷰", 4));
     }
 
     @Test
