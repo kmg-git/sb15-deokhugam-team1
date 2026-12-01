@@ -65,7 +65,8 @@ public class PopularReviewQueryService {
         Instant nextAfter = null;
         if (!pageEntities.isEmpty()) {
             PopularReview last = pageEntities.get(pageEntities.size() - 1);
-            nextCursor = String.valueOf(last.getRank());
+            // 페이지를 넘기는 사이 새 집계가 끝나도 같은 기준일을 보게 한다
+            nextCursor = targetBaseDate + "_" + last.getRank();
             nextAfter = last.getCreatedAt();
         }
 

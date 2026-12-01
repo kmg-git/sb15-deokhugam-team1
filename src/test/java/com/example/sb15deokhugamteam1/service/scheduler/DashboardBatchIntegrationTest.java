@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.batch.autoconfigure.JobLauncherApplicationRunner;
+import org.springframework.boot.batch.jdbc.autoconfigure.BatchDataSourceScriptDatabaseInitializer;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -55,6 +56,9 @@ class DashboardBatchIntegrationTest {
 
     @Autowired
     PopularBookQueryService queryService;
+
+    @Autowired
+    BatchDataSourceScriptDatabaseInitializer batchInitializer;
 
     @Autowired
     ApplicationContext context;
@@ -157,6 +161,44 @@ class DashboardBatchIntegrationTest {
 
         assertThat(queryService.getPopularBooks(Period.DAILY, null, null, "ASC", 10).content())
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("강제 종료로 실행 중 이력이 남아도 다시 집계하고, 반복돼도 복구한다")
+    void recoversInterruptedExecution() {
+        LocalDate baseDate = LocalDate.of(2026, 11, 30);
+        int periods = Period.values().length;
+        scheduler.runAggregation(baseDate);
+
+        for (int crash = 0; crash < 2; crash++) {
+            // 완료 이력을 집계 중 종료된 상태로 되돌린다
+            jdbc.update("update batch_job_execution set status = 'STARTED', end_time = null,"
+                    + " exit_code = 'UNKNOWN' where status = 'COMPLETED'");
+            jdbc.update("update batch_step_execution set status = 'STARTED', end_time = null,"
+                    + " exit_code = 'EXECUTING' where status = 'COMPLETED'");
+
+            scheduler.runAggregation(baseDate);
+
+            assertThat(completedCount()).isEqualTo(periods);
+            assertThat(jdbc.queryForObject("select count(*) from batch_job_execution"
+                    + " where status = 'STARTED'", Integer.class)).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("배치 테이블이 없는 기존 DB에 테이블을 만들고, 이미 있으면 그대로 둔다")
+    void createsMissingBatchTables() {
+        jdbc.execute("drop table batch_job_execution_context, batch_step_execution_context,"
+                + " batch_step_execution, batch_job_execution_params, batch_job_execution,"
+                + " batch_job_instance");
+        jdbc.execute("drop sequence batch_step_execution_seq, batch_job_execution_seq,"
+                + " batch_job_instance_seq");
+
+        batchInitializer.initializeDatabase();
+        scheduler.runAggregation(LocalDate.of(2026, 11, 30));
+        batchInitializer.initializeDatabase();
+
+        assertThat(completedCount()).isEqualTo(Period.values().length);
     }
 
     // 배치 이력은 테스트 트랜잭션 밖에서 저장되므로 직접 지운다

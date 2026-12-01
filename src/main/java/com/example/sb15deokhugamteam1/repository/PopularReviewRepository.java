@@ -14,7 +14,24 @@ import org.springframework.data.repository.query.Param;
 
 public interface PopularReviewRepository extends JpaRepository<PopularReview, UUID> {
 
-    long countByPeriodAndBaseDate(Period period, LocalDate baseDate);
+    // 집계 후 삭제된 대상은 조회와 개수에서 뺀다
+    @Query("""
+            SELECT COUNT(pr)
+            FROM PopularReview pr
+            WHERE pr.period = :period
+              AND pr.baseDate = :baseDate
+              AND EXISTS (
+                SELECT 1 FROM Review r
+                WHERE r.id = pr.reviewId
+                  AND r.deletedAt IS NULL
+                  AND r.book.deletedAt IS NULL
+                  AND r.user.deletedAt IS NULL
+              )
+            """)
+    long countByPeriodAndBaseDate(
+            @Param("period") Period period,
+            @Param("baseDate") LocalDate baseDate
+    );
 
     Optional<PopularReview> findByPeriodAndBaseDateAndReviewId(
             Period period,
@@ -39,6 +56,13 @@ public interface PopularReviewRepository extends JpaRepository<PopularReview, UU
             WHERE pr.period = :period
               AND pr.baseDate = :baseDate
               AND (:cursorRank IS NULL OR pr.rank > :cursorRank)
+              AND EXISTS (
+                SELECT 1 FROM Review r
+                WHERE r.id = pr.reviewId
+                  AND r.deletedAt IS NULL
+                  AND r.book.deletedAt IS NULL
+                  AND r.user.deletedAt IS NULL
+              )
             ORDER BY pr.rank ASC, pr.id ASC
             """)
     List<PopularReview> findRankingWithCursorAsc(
@@ -54,6 +78,13 @@ public interface PopularReviewRepository extends JpaRepository<PopularReview, UU
             WHERE pr.period = :period
               AND pr.baseDate = :baseDate
               AND (:cursorRank IS NULL OR pr.rank < :cursorRank)
+              AND EXISTS (
+                SELECT 1 FROM Review r
+                WHERE r.id = pr.reviewId
+                  AND r.deletedAt IS NULL
+                  AND r.book.deletedAt IS NULL
+                  AND r.user.deletedAt IS NULL
+              )
             ORDER BY pr.rank DESC, pr.id DESC
             """)
     List<PopularReview> findRankingWithCursorDesc(
@@ -69,8 +100,21 @@ public interface PopularReviewRepository extends JpaRepository<PopularReview, UU
             WHERE pr.period = :period
               AND pr.baseDate = :baseDate
             """)
-    void deleteAllByPeriodAndBaseDate(
+    int deleteAllByPeriodAndBaseDate(
             @Param("period") Period period,
             @Param("baseDate") LocalDate baseDate
+    );
+
+    // 보관 기간이 지났거나 원본이 물리 삭제된 순위를 지운다
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            DELETE FROM PopularReview pr
+            WHERE pr.period = :period
+              AND (pr.baseDate < :oldestDate
+                OR NOT EXISTS (SELECT 1 FROM Review o WHERE o.id = pr.reviewId))
+            """)
+    void deleteExpired(
+            @Param("period") Period period,
+            @Param("oldestDate") LocalDate oldestDate
     );
 }

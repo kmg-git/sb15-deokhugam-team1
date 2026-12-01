@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
+import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PopularReview;
+import com.example.sb15deokhugamteam1.entity.Review;
+import com.example.sb15deokhugamteam1.entity.User;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Import(PostgresTestConfig.class)
 @Transactional
 class PopularReviewRepositoryTest {
+
+    @Autowired
+    private EntityManager em;
 
     @Autowired
     private PopularReviewRepository popularReviewRepository;
@@ -92,15 +99,15 @@ class PopularReviewRepositoryTest {
         Pageable secondPageable = PageRequest.of(0, 2);
 
         PopularReview review1 = createPopularReview(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), Period.WEEKLY, baseDate,
+                savedId(), UUID.randomUUID(), UUID.randomUUID(), Period.WEEKLY, baseDate,
                 1L, 95.0
         );
         PopularReview review2 = createPopularReview(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), Period.WEEKLY, baseDate,
+                savedId(), UUID.randomUUID(), UUID.randomUUID(), Period.WEEKLY, baseDate,
                 2L, 80.0
         );
         PopularReview review3 = createPopularReview(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), Period.WEEKLY, baseDate,
+                savedId(), UUID.randomUUID(), UUID.randomUUID(), Period.WEEKLY, baseDate,
                 3L, 70.0
         );
 
@@ -194,5 +201,18 @@ class PopularReviewRepositoryTest {
                 .likeCount(20L)
                 .commentCount(5L)
                 .build();
+    }
+
+    // 원본이 있어야 순위 조회에 나온다
+    private UUID savedId() {
+        Book book = new Book("제목", "저자", "설명", "출판사",
+                LocalDate.of(2026, 1, 1), null, null);
+        User user = new User(
+                UUID.randomUUID() + "@test.com", "유저", "$2a$10$" + "a".repeat(53));
+        em.persist(book);
+        em.persist(user);
+        Review review = new Review(book, user, "내용", 5);
+        em.persist(review);
+        return review.getId();
     }
 }

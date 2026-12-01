@@ -4,6 +4,7 @@ import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PopularBook;
 import com.example.sb15deokhugamteam1.entity.PopularReview;
 import com.example.sb15deokhugamteam1.entity.PowerUser;
+import com.example.sb15deokhugamteam1.event.PopularReviewRankedEvent;
 import com.example.sb15deokhugamteam1.repository.DashboardAggregationRepository;
 import com.example.sb15deokhugamteam1.repository.DashboardAggregationRepository.PopularBookRaw;
 import com.example.sb15deokhugamteam1.repository.DashboardAggregationRepository.PopularReviewRaw;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,11 +38,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class DashboardAggregationService {
 
     private static final ZoneId DEFAULT_ZONE = ZoneId.of("Asia/Seoul");
+    private static final int MAX_RANK = 1_000;
+    private static final int RETENTION_DAYS = 30;
+    private static final int NOTIFY_RANK = 10;
 
     private final DashboardAggregationRepository aggregationRepository;
     private final PopularBookRepository popularBookRepository;
     private final PopularReviewRepository popularReviewRepository;
     private final PowerUserRepository powerUserRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 특정 기간과 기준일에 대해 인기 도서·인기 리뷰·파워 유저 스냅샷을 순서대로 집계합니다.
@@ -51,6 +57,13 @@ public class DashboardAggregationService {
         aggregatePopularBooks(period, baseDate, range[0], range[1]);
         aggregatePopularReviews(period, baseDate, range[0], range[1]);
         aggregatePowerUsers(period, baseDate, range[0], range[1]);
+        deleteExpired(period, baseDate.minusDays(RETENTION_DAYS));
+    }
+
+    private void deleteExpired(Period period, LocalDate oldestDate) {
+        popularBookRepository.deleteExpired(period, oldestDate);
+        popularReviewRepository.deleteExpired(period, oldestDate);
+        powerUserRepository.deleteExpired(period, oldestDate);
     }
 
     /**
@@ -86,7 +99,9 @@ public class DashboardAggregationService {
                                         .reversed())
                                 .thenComparing(s -> s.raw().getBookCreatedAt(),
                                         Comparator.nullsLast(Comparator.naturalOrder()))
+                                .thenComparing(s -> s.raw().getBookId())
                 )
+                .limit(MAX_RANK)
                 .toList();
 
         AtomicLong rankCounter = new AtomicLong(1L);
@@ -118,7 +133,8 @@ public class DashboardAggregationService {
             Instant startInclusive,
             Instant endExclusive
     ) {
-        popularReviewRepository.deleteAllByPeriodAndBaseDate(period, baseDate);
+        boolean firstRun =
+                popularReviewRepository.deleteAllByPeriodAndBaseDate(period, baseDate) == 0;
 
         List<PopularReviewRaw> rawList =
                 aggregationRepository.findPopularReviewRaw(startInclusive, endExclusive);
@@ -142,7 +158,9 @@ public class DashboardAggregationService {
                                         .reversed())
                                 .thenComparing(s -> s.raw().getReviewCreatedAt(),
                                         Comparator.nullsLast(Comparator.naturalOrder()))
+                                .thenComparing(s -> s.raw().getReviewId())
                 )
+                .limit(MAX_RANK)
                 .toList();
 
         AtomicLong rankCounter = new AtomicLong(1L);
@@ -170,6 +188,14 @@ public class DashboardAggregationService {
                 .toList();
 
         popularReviewRepository.saveAll(snapshots);
+
+        // 같은 기준일을 다시 집계할 때는 알림을 또 보내지 않는다
+        if (firstRun) {
+            snapshots.stream()
+                    .limit(NOTIFY_RANK)
+                    .forEach(review -> eventPublisher.publishEvent(new PopularReviewRankedEvent(
+                            review.getReviewId(), review.getUserId(), period, review.getRank())));
+        }
     }
 
     /**
@@ -267,7 +293,9 @@ public class DashboardAggregationService {
                         Comparator.comparingDouble(ScoredUser::score).reversed()
                                 .thenComparing(ScoredUser::createdAt,
                                         Comparator.nullsLast(Comparator.naturalOrder()))
+                                .thenComparing(ScoredUser::userId)
                 )
+                .limit(MAX_RANK)
                 .toList();
 
         AtomicLong rankCounter = new AtomicLong(1L);

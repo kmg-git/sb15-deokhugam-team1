@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PowerUser;
+import com.example.sb15deokhugamteam1.entity.User;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Import(PostgresTestConfig.class)
 @Transactional
 class PowerUserRepositoryTest {
+
+    @Autowired
+    private EntityManager em;
 
     @Autowired
     private PowerUserRepository powerUserRepository;
@@ -88,11 +93,11 @@ class PowerUserRepositoryTest {
         Pageable firstPageable = PageRequest.of(0, 1);
         Pageable secondPageable = PageRequest.of(0, 2);
 
-        PowerUser user1 = createPowerUser(UUID.randomUUID(), "유저1", Period.WEEKLY, baseDate, 1L,
+        PowerUser user1 = createPowerUser(savedId(), "유저1", Period.WEEKLY, baseDate, 1L,
                 95.0);
-        PowerUser user2 = createPowerUser(UUID.randomUUID(), "유저2", Period.WEEKLY, baseDate, 2L,
+        PowerUser user2 = createPowerUser(savedId(), "유저2", Period.WEEKLY, baseDate, 2L,
                 80.0);
-        PowerUser user3 = createPowerUser(UUID.randomUUID(), "유저3", Period.WEEKLY, baseDate, 3L,
+        PowerUser user3 = createPowerUser(savedId(), "유저3", Period.WEEKLY, baseDate, 3L,
                 70.0);
 
         powerUserRepository.saveAllAndFlush(List.of(user1, user2, user3));
@@ -173,5 +178,13 @@ class PowerUserRepositoryTest {
                 .likeCount(30L)
                 .commentCount(10L)
                 .build();
+    }
+
+    // 원본이 있어야 순위 조회에 나온다
+    private UUID savedId() {
+        User user = new User(
+                UUID.randomUUID() + "@test.com", "유저", "$2a$10$" + "a".repeat(53));
+        em.persist(user);
+        return user.getId();
     }
 }

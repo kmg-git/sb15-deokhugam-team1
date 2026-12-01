@@ -41,7 +41,7 @@ export default function PopularReviews() {
 
       const response = await getPopularReviews({
         period,
-        direction: "DESC",
+        direction: "ASC",
         limit: 20
       });
 

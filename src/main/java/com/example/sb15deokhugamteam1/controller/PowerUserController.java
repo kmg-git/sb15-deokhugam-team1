@@ -30,11 +30,11 @@ public class PowerUserController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant after,
             @RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit
     ) {
-        Long cursorRank = RankCursorParser.parse(cursor);
+        RankCursorParser.RankCursor rankCursor = RankCursorParser.parse(cursor);
         CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
                 period,
-                null,
-                cursorRank,
+                rankCursor.baseDate(),
+                rankCursor.rank(),
                 direction.name(),
                 limit
         );

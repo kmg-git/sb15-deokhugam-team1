@@ -12,7 +12,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.example.sb15deokhugamteam1.entity.Period;
+import com.example.sb15deokhugamteam1.repository.DashboardSnapshotDateRepository;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,6 +30,7 @@ import org.springframework.batch.core.job.JobInstance;
 import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.launch.JobInstanceAlreadyCompleteException;
 import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
@@ -43,6 +47,12 @@ class DashboardBatchSchedulerTest {
 
   @Mock
   private DashboardBatchLock batchLock;
+
+  @Mock
+  private JobRepository jobRepository;
+
+  @Mock
+  private DashboardSnapshotDateRepository snapshotDateRepository;
 
   @InjectMocks
   private DashboardBatchScheduler dashboardBatchScheduler;
@@ -131,6 +141,31 @@ class DashboardBatchSchedulerTest {
     // then
     verifyNoInteractions(jobOperator);
     assertThat(output).contains("다른 서버에서 실행 중").doesNotContain("대시보드 집계 실패");
+  }
+
+  @Test
+  @DisplayName("오늘 집계를 마치지 못한 기간이 있으면 다시 시도한다")
+  void runMissedAggregation_retriesWhenMissing() throws Exception {
+    LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+    given(snapshotDateRepository.findLatest(any())).willReturn(Optional.of(today.minusDays(1)));
+    given(jobOperator.start(eq(dashboardRankingJob), any(JobParameters.class)))
+        .willReturn(execution(BatchStatus.COMPLETED));
+
+    dashboardBatchScheduler.runMissedAggregation();
+
+    verify(jobOperator, times(Period.values().length))
+        .start(eq(dashboardRankingJob), any(JobParameters.class));
+  }
+
+  @Test
+  @DisplayName("오늘 집계가 모두 끝났으면 다시 실행하지 않는다")
+  void runMissedAggregation_skipsWhenCompleted() {
+    LocalDate tomorrow = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(1);
+    given(snapshotDateRepository.findLatest(any())).willReturn(Optional.of(tomorrow));
+
+    dashboardBatchScheduler.runMissedAggregation();
+
+    verifyNoInteractions(batchLock, jobOperator);
   }
 
   private JobExecution execution(BatchStatus status) {
