@@ -21,8 +21,7 @@ import org.springframework.context.annotation.Import;
 // 알림 삭제 쿼리 두 가지를 실제 DB로 확인한다(Docker 필요).
 //  - deleteConfirmedBefore: 오래된 알림 정리용. "확인한 시각"은 알림의 updatedAt이다(확인 처리할 때만 수정되므로)
 //  - deleteByUserId: 사용자 완전 삭제용. 그 사용자가 받은 알림을 모두 지운다
-@DataJpaTest(properties = {
-        "spring.test.database.replace=NONE", "spring.jpa.hibernate.ddl-auto=none", "spring.sql.init.mode=always"})
+@DataJpaTest(properties = "spring.test.database.replace=NONE")
 @Import({JpaConfig.class, PostgresTestConfig.class})
 public class NotificationRepositoryCleanupTest {
 
