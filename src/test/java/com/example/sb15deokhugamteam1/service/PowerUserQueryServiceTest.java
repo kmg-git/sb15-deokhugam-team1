@@ -81,7 +81,7 @@ class PowerUserQueryServiceTest {
         // then
         assertThat(response.content()).hasSize(1);
         assertThat(response.hasNext()).isTrue();
-        assertThat(response.nextCursor()).isEqualTo("1");
+        assertThat(response.nextCursor()).isEqualTo("2026-11-24_1");
         assertThat(response.nextAfter()).isEqualTo(firstCreatedAt);
         assertThat(response.size()).isEqualTo(size);
         then(powerUserMapper).shouldHaveNoMoreInteractions();
@@ -128,7 +128,7 @@ class PowerUserQueryServiceTest {
         // then
         assertThat(response.content()).containsExactly(firstDto);
         assertThat(response.hasNext()).isFalse();
-        assertThat(response.nextCursor()).isEqualTo("1");
+        assertThat(response.nextCursor()).isEqualTo("2026-11-24_1");
         assertThat(response.nextAfter()).isEqualTo(firstCreatedAt);
         assertThat(response.size()).isEqualTo(size);
     }

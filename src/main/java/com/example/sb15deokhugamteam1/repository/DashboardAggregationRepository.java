@@ -97,6 +97,7 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
 
     /**
      * 1. 인기 도서 집계 원천: 활성 도서 기준 기간 내 리뷰 수와 평균 평점 (논리 삭제된 리뷰도 포함)
+     * 삭제 후 다시 쓰기로 순위를 올릴 수 없게 같은 사용자의 리뷰는 마지막 것만 센다.
      */
     @Query("""
             SELECT
@@ -112,6 +113,15 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
             WHERE b.deletedAt IS NULL
               AND r.createdAt >= :startInclusive
               AND r.createdAt < :endExclusive
+              AND NOT EXISTS (
+                SELECT 1 FROM Review newer
+                WHERE newer.book = r.book
+                  AND newer.user = r.user
+                  AND newer.createdAt >= :startInclusive
+                  AND newer.createdAt < :endExclusive
+                  AND (newer.createdAt > r.createdAt
+                    OR (newer.createdAt = r.createdAt AND newer.id > r.id))
+              )
             GROUP BY b.id, b.title, b.author, b.thumbnailUrl, b.createdAt
             """)
     List<PopularBookRaw> findPopularBookRaw(

@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.sb15deokhugamteam1.config.PostgresTestConfig;
+import com.example.sb15deokhugamteam1.entity.Book;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PopularBook;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Import(PostgresTestConfig.class)
 @Transactional
 class PopularBookRepositoryTest {
+
+    @Autowired
+    private EntityManager em;
 
     @Autowired
     private PopularBookRepository popularBookRepository;
@@ -89,11 +94,11 @@ class PopularBookRepositoryTest {
         Pageable firstPageable = PageRequest.of(0, 2);
         Pageable secondPageable = PageRequest.of(0, 2);
 
-        PopularBook book1 = createPopularBook(UUID.randomUUID(), "도서1", Period.DAILY, baseDate, 1L,
+        PopularBook book1 = createPopularBook(savedId(), "도서1", Period.DAILY, baseDate, 1L,
                 95.0);
-        PopularBook book2 = createPopularBook(UUID.randomUUID(), "도서2", Period.DAILY, baseDate, 2L,
+        PopularBook book2 = createPopularBook(savedId(), "도서2", Period.DAILY, baseDate, 2L,
                 85.0);
-        PopularBook book3 = createPopularBook(UUID.randomUUID(), "도서3", Period.DAILY, baseDate, 3L,
+        PopularBook book3 = createPopularBook(savedId(), "도서3", Period.DAILY, baseDate, 3L,
                 75.0);
 
         popularBookRepository.saveAllAndFlush(List.of(book1, book2, book3));
@@ -173,5 +178,13 @@ class PopularBookRepositoryTest {
                 .reviewCount(12L)
                 .rating(4.8)
                 .build();
+    }
+
+    // 원본이 있어야 순위 조회에 나온다
+    private UUID savedId() {
+        Book book = new Book("제목", "저자", "설명", "출판사",
+                LocalDate.of(2026, 1, 1), null, null);
+        em.persist(book);
+        return book.getId();
     }
 }

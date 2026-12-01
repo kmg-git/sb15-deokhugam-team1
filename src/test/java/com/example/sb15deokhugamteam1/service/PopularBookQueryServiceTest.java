@@ -86,7 +86,7 @@ class PopularBookQueryServiceTest {
         // then
         assertThat(response.content()).hasSize(2);
         assertThat(response.hasNext()).isTrue();
-        assertThat(response.nextCursor()).isEqualTo("2");
+        assertThat(response.nextCursor()).isEqualTo("2026-11-24_2");
         assertThat(response.nextAfter()).isEqualTo(secondCreatedAt);
         assertThat(response.size()).isEqualTo(size);
         then(popularBookMapper).shouldHaveNoMoreInteractions();
@@ -128,7 +128,7 @@ class PopularBookQueryServiceTest {
         // then
         assertThat(response.content()).containsExactly(firstDto);
         assertThat(response.hasNext()).isFalse();
-        assertThat(response.nextCursor()).isEqualTo("1");
+        assertThat(response.nextCursor()).isEqualTo("2026-11-24_1");
         assertThat(response.nextAfter()).isEqualTo(firstCreatedAt);
     }
 

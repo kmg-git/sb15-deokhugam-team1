@@ -13,6 +13,7 @@ import com.example.sb15deokhugamteam1.entity.PowerUser;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.ReviewLike;
 import com.example.sb15deokhugamteam1.entity.User;
+import com.example.sb15deokhugamteam1.event.PopularReviewRankedEvent;
 import com.example.sb15deokhugamteam1.repository.PopularBookRepository;
 import com.example.sb15deokhugamteam1.repository.PopularReviewRepository;
 import com.example.sb15deokhugamteam1.repository.PowerUserRepository;
@@ -30,12 +31,16 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 집계 쿼리를 실제 PostgreSQL에서 검증한다. (Docker 필요) */
 @SpringBootTest
 @Import(PostgresTestConfig.class)
 @Transactional
+@RecordApplicationEvents
 class DashboardAggregationIntegrationTest {
 
     // schema.sql이 password를 60자 이상으로 검사한다.
@@ -60,6 +65,9 @@ class DashboardAggregationIntegrationTest {
 
     @Autowired
     PowerUserRepository powerUserRepository;
+
+    @Autowired
+    ApplicationEvents events;
 
     @Autowired
     EntityManager em;
@@ -192,6 +200,104 @@ class DashboardAggregationIntegrationTest {
         assertThat(page.content()).hasSize(2);
         assertThat(page.hasNext()).isTrue();
         assertThat(page.totalElements()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("같은 사용자가 같은 책에 리뷰를 지우고 다시 써도 마지막 리뷰 한 번만 센다")
+    void countsOnlyLatestReviewPerUser() {
+        User author = user("author");
+        Book book = book();
+        softDelete("reviews", review(book, author, 5, YESTERDAY.minusSeconds(20)));
+        softDelete("reviews", review(book, author, 5, YESTERDAY.minusSeconds(10)));
+        review(book, author, 2, YESTERDAY);
+        review(book, user("other"), 4, YESTERDAY);
+
+        aggregate(Period.DAILY);
+
+        assertThat(books(Period.DAILY).get(0).getReviewCount()).isEqualTo(2);
+        assertThat(books(Period.DAILY).get(0).getRating()).isCloseTo(3.0, EPS);
+    }
+
+    @Test
+    @DisplayName("집계 후 삭제된 대상은 조회와 개수에서 빼고, 다음 집계 때 순위 테이블에서도 지운다")
+    void hidesAndPurgesDeletedTargets() {
+        User author = user("author");
+        User reader = user("reader");
+        Review first = review(book(), author, 5, YESTERDAY);
+        Review second = review(book(), author, 4, YESTERDAY);
+        like(first, reader, YESTERDAY);
+        like(second, reader, YESTERDAY);
+        aggregate(Period.DAILY);
+
+        softDelete("books", first.getBook());
+        softDelete("users", reader);
+        assertThat(popularBookRepository.countByPeriodAndBaseDate(Period.DAILY, BASE_DATE)).isEqualTo(1);
+        assertThat(popularReviewRepository.countByPeriodAndBaseDate(Period.DAILY, BASE_DATE)).isEqualTo(1);
+        assertThat(powerUserRepository.countByPeriodAndBaseDate(Period.DAILY, BASE_DATE)).isEqualTo(1);
+        assertThat(popularReviewRepository.findRankingWithCursorDesc(Period.DAILY, BASE_DATE, null,
+                PageRequest.of(0, 10))).extracting(PopularReview::getReviewId)
+                .containsExactly(second.getId());
+        assertThat(queryService.getPopularBooks(Period.DAILY, BASE_DATE, null, "ASC", 10).content())
+                .hasSize(1);
+
+        em.createNativeQuery("delete from users").executeUpdate();
+        assertThat(powerUserRepository.countByPeriodAndBaseDate(Period.DAILY, BASE_DATE)).isZero();
+
+        aggregationService.aggregateAll(Period.DAILY, BASE_DATE.plusDays(1));
+
+        assertThat(reviews(Period.DAILY)).isEmpty();
+        assertThat(users(Period.DAILY)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("보관 기간 30일이 지난 순위는 지우고 30일까지는 남긴다")
+    void deletesExpiredSnapshots() {
+        review(book(), user("author"), 5, YESTERDAY);
+        aggregate(Period.DAILY);
+
+        aggregationService.aggregateAll(Period.DAILY, BASE_DATE.plusDays(30));
+        assertThat(books(Period.DAILY)).hasSize(1);
+
+        aggregationService.aggregateAll(Period.DAILY, BASE_DATE.plusDays(31));
+        assertThat(books(Period.DAILY)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("순위는 1000위까지만 저장한다")
+    void limitsRankCount() {
+        em.createNativeQuery("""
+                insert into users (id, email, nickname, password, created_at)
+                select gen_random_uuid(), n || '@limit.com', 'user', repeat('a', 60), :at
+                from generate_series(1, 1005) n""").setParameter("at", LONG_AGO).executeUpdate();
+        Review review = review(book(), user("author"), 5, LONG_AGO);
+        em.createNativeQuery("""
+                insert into comments (id, review_id, user_id, content, created_at)
+                select gen_random_uuid(), :review, id, '댓글', :at from users""")
+                .setParameter("review", review.getId()).setParameter("at", YESTERDAY).executeUpdate();
+
+        aggregate(Period.DAILY);
+
+        assertThat(users(Period.DAILY)).hasSize(1000);
+        // 가입 시각과 점수가 같으면 id 순서로 고정한다
+        List<UUID> ids = users(Period.DAILY).stream().limit(900).map(PowerUser::getUserId).toList();
+        assertThat(ids).isSorted();
+    }
+
+    @Test
+    @DisplayName("인기 리뷰 10위까지만 알림 이벤트를 발행하고, 다시 집계할 때는 발행하지 않는다")
+    void publishesTopTenOnce() {
+        User author = user("author");
+        User reader = user("reader");
+        for (int i = 0; i < 11; i++) {
+            like(review(book(), author, 5, YESTERDAY), reader, YESTERDAY);
+        }
+
+        aggregate(Period.DAILY);
+        aggregate(Period.DAILY);
+
+        assertThat(events.stream(PopularReviewRankedEvent.class))
+                .extracting(PopularReviewRankedEvent::rank)
+                .containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L);
     }
 
     private void aggregate(Period period) {

@@ -36,6 +36,7 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * DashboardAggregationService 단위 테스트. 점수 가중치 계산, 기간별 구간 산출, 동점자 정렬 기준, 기존 스냅샷 삭제 후 저장 흐름을 검증합니다.
@@ -56,6 +57,9 @@ class DashboardAggregationServiceTest {
 
     @Mock
     private PowerUserRepository powerUserRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private DashboardAggregationService service;
