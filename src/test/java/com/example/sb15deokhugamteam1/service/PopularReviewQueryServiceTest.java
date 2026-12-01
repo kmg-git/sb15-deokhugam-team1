@@ -11,6 +11,7 @@ import com.example.sb15deokhugamteam1.dto.response.PopularReviewDto;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PopularReview;
 import com.example.sb15deokhugamteam1.mapper.dto.PopularReviewMapper;
+import com.example.sb15deokhugamteam1.repository.DashboardSnapshotDateRepository;
 import com.example.sb15deokhugamteam1.repository.PopularReviewRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,6 +32,9 @@ class PopularReviewQueryServiceTest {
 
     @Mock
     private PopularReviewRepository popularReviewRepository;
+
+    @Mock
+    private DashboardSnapshotDateRepository snapshotDateRepository;
 
     @Mock
     private PopularReviewMapper popularReviewMapper;
@@ -86,7 +90,6 @@ class PopularReviewQueryServiceTest {
         LocalDate latestBaseDate = LocalDate.of(2026, 11, 24);
         int size = 1;
 
-        PopularReview latestHolder = createPopularReview(period, latestBaseDate, 1L, 20.0);
         PopularReview first = createPopularReview(period, latestBaseDate, 1L, 50.0);
         Instant firstCreatedAt = Instant.parse("2026-11-24T01:00:00Z");
         ReflectionTestUtils.setField(first, "id", UUID.randomUUID());
@@ -100,8 +103,8 @@ class PopularReviewQueryServiceTest {
                 first.getLikeCount(), first.getCommentCount()
         );
 
-        given(popularReviewRepository.findTopByPeriodOrderByBaseDateDesc(period))
-                .willReturn(Optional.of(latestHolder));
+        given(snapshotDateRepository.findLatest(period))
+                .willReturn(Optional.of(latestBaseDate));
         given(popularReviewRepository.findRankingWithCursorAsc(period, latestBaseDate, null,
                 PageRequest.of(0, size + 1)))
                 .willReturn(List.of(first));
@@ -127,7 +130,7 @@ class PopularReviewQueryServiceTest {
         Period period = Period.MONTHLY;
         int size = 10;
 
-        given(popularReviewRepository.findTopByPeriodOrderByBaseDateDesc(period))
+        given(snapshotDateRepository.findLatest(period))
                 .willReturn(Optional.empty());
 
         // when

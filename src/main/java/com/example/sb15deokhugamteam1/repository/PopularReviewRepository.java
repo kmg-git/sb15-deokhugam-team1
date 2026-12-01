@@ -14,8 +14,6 @@ import org.springframework.data.repository.query.Param;
 
 public interface PopularReviewRepository extends JpaRepository<PopularReview, UUID> {
 
-    Optional<PopularReview> findTopByPeriodOrderByBaseDateDesc(Period period);
-
     long countByPeriodAndBaseDate(Period period, LocalDate baseDate);
 
     Optional<PopularReview> findByPeriodAndBaseDateAndReviewId(

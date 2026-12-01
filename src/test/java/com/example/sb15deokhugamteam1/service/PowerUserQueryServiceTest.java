@@ -11,6 +11,7 @@ import com.example.sb15deokhugamteam1.dto.response.PowerUserDto;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PowerUser;
 import com.example.sb15deokhugamteam1.mapper.dto.PowerUserMapper;
+import com.example.sb15deokhugamteam1.repository.DashboardSnapshotDateRepository;
 import com.example.sb15deokhugamteam1.repository.PowerUserRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,6 +32,9 @@ class PowerUserQueryServiceTest {
 
     @Mock
     private PowerUserRepository powerUserRepository;
+
+    @Mock
+    private DashboardSnapshotDateRepository snapshotDateRepository;
 
     @Mock
     private PowerUserMapper powerUserMapper;
@@ -92,7 +96,6 @@ class PowerUserQueryServiceTest {
         LocalDate latestBaseDate = LocalDate.of(2026, 11, 24);
         int size = 1;
 
-        PowerUser latestHolder = createPowerUser(period, latestBaseDate, 1L, 40.0);
         PowerUser first = createPowerUser(period, latestBaseDate, 1L, 95.0);
         Instant firstCreatedAt = Instant.parse("2026-11-24T01:00:00Z");
         ReflectionTestUtils.setField(first, "id", UUID.randomUUID());
@@ -110,8 +113,8 @@ class PowerUserQueryServiceTest {
                 first.getCommentCount()
         );
 
-        given(powerUserRepository.findTopByPeriodOrderByBaseDateDesc(period))
-                .willReturn(Optional.of(latestHolder));
+        given(snapshotDateRepository.findLatest(period))
+                .willReturn(Optional.of(latestBaseDate));
         given(powerUserRepository.findRankingWithCursorAsc(period, latestBaseDate, null,
                 PageRequest.of(0, size + 1)))
                 .willReturn(List.of(first));
@@ -138,7 +141,7 @@ class PowerUserQueryServiceTest {
         Period period = Period.DAILY;
         int size = 10;
 
-        given(powerUserRepository.findTopByPeriodOrderByBaseDateDesc(period))
+        given(snapshotDateRepository.findLatest(period))
                 .willReturn(Optional.empty());
 
         // when

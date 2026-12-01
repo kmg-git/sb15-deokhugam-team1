@@ -5,11 +5,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.example.sb15deokhugamteam1.entity.Period;
 import java.time.LocalDate;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,8 +41,19 @@ class DashboardBatchSchedulerTest {
   @Mock
   private Job dashboardRankingJob;
 
+  @Mock
+  private DashboardBatchLock batchLock;
+
   @InjectMocks
   private DashboardBatchScheduler dashboardBatchScheduler;
+
+  @BeforeEach
+  void setUp() {
+    lenient().when(batchLock.tryRun(any())).thenAnswer(invocation -> {
+      invocation.<Runnable>getArgument(0).run();
+      return true;
+    });
+  }
 
   @Test
   @DisplayName("기준일로 집계 실행 시 모든 Period에 대해 baseDate와 period 파라미터로 Job을 시작한다")
@@ -102,6 +117,20 @@ class DashboardBatchSchedulerTest {
     assertThat(output)
         .contains("대시보드 집계 건너뜀 period=DAILY")
         .doesNotContain("대시보드 집계 실패");
+  }
+
+  @Test
+  @DisplayName("다른 서버가 실행 중이면 Job을 시작하지 않고 건너뜀으로 기록한다")
+  void runAggregation_skipsWhenLocked(CapturedOutput output) {
+    // given
+    willReturn(false).given(batchLock).tryRun(any());
+
+    // when
+    dashboardBatchScheduler.runAggregation(LocalDate.of(2026, 11, 30));
+
+    // then
+    verifyNoInteractions(jobOperator);
+    assertThat(output).contains("다른 서버에서 실행 중").doesNotContain("대시보드 집계 실패");
   }
 
   private JobExecution execution(BatchStatus status) {

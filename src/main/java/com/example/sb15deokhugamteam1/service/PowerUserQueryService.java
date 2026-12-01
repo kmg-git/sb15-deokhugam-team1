@@ -5,6 +5,7 @@ import com.example.sb15deokhugamteam1.dto.response.PowerUserDto;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PowerUser;
 import com.example.sb15deokhugamteam1.mapper.dto.PowerUserMapper;
+import com.example.sb15deokhugamteam1.repository.DashboardSnapshotDateRepository;
 import com.example.sb15deokhugamteam1.repository.PowerUserRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PowerUserQueryService {
 
     private final PowerUserRepository powerUserRepository;
+    private final DashboardSnapshotDateRepository snapshotDateRepository;
     private final PowerUserMapper powerUserMapper;
 
     public CursorPageResponsePowerUserDto getPowerUsers(
@@ -31,9 +33,7 @@ public class PowerUserQueryService {
     ) {
         LocalDate targetBaseDate = (baseDate != null)
                 ? baseDate
-                : powerUserRepository.findTopByPeriodOrderByBaseDateDesc(period)
-                        .map(PowerUser::getBaseDate)
-                        .orElse(null);
+                : snapshotDateRepository.findLatest(period).orElse(null);
 
         if (targetBaseDate == null) {
             return new CursorPageResponsePowerUserDto(

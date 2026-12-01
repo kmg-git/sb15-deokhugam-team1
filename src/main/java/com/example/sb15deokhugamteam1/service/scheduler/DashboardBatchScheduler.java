@@ -27,6 +27,7 @@ public class DashboardBatchScheduler {
     // Spring Batch 6.x 권장: JobLauncher 대신 JobOperator 주입
     private final JobOperator jobOperator;
     private final Job dashboardRankingJob;
+    private final DashboardBatchLock batchLock;
 
     @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Seoul")
     public void runDailyAggregation() {
@@ -38,6 +39,12 @@ public class DashboardBatchScheduler {
     }
 
     public void runAggregation(LocalDate baseDate, boolean forceRestart) {
+        if (!batchLock.tryRun(() -> aggregatePeriods(baseDate, forceRestart))) {
+            log.info("대시보드 집계 건너뜀 baseDate={}, reason=다른 서버에서 실행 중", baseDate);
+        }
+    }
+
+    private void aggregatePeriods(LocalDate baseDate, boolean forceRestart) {
         log.info("대시보드 집계 시작 baseDate={}, forceRestart={}", baseDate, forceRestart);
 
         for (Period period : Period.values()) {
@@ -66,7 +73,7 @@ public class DashboardBatchScheduler {
                         period, baseDate, System.currentTimeMillis() - startMillis);
             } catch (JobInstanceAlreadyCompleteException
                      | JobExecutionAlreadyRunningException e) {
-                // 다른 서버가 먼저 실행했거나 이미 끝난 기준일
+                // 이미 끝났거나 실행 중으로 기록된 기준일
                 log.info("대시보드 집계 건너뜀 period={}, baseDate={}, reason={}",
                         period, baseDate, e.getMessage());
             } catch (Exception e) {

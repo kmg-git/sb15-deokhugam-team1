@@ -13,6 +13,9 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        jdbc:
+          # 순위처럼 많은 행을 저장할 때 INSERT를 묶어 보낸다
+          batch_size: 500
   batch:
     job:
       # 앱을 켤 때 집계가 자동 실행되지 않게 한다. 실행은 스케줄러가 맡는다
