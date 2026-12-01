@@ -3,7 +3,7 @@ name: Deploy
 on:
   push:
     branches:
-      - develop
+      - master
   workflow_dispatch:
 
 # 배포가 겹치면 먼저 시작한 걸 끝까지 하고 다음 걸 실행한다.
