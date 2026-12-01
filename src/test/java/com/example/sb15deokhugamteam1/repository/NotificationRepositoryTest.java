@@ -35,8 +35,6 @@ public class NotificationRepositoryTest {
     private static final Instant T3 = Instant.parse("2026-11-26T03:00:00Z");
     private static final Instant NOW = Instant.parse("2030-01-01T00:00:00Z");
     private static final int LIMIT = 10;
-    // schema.sql이 password를 60자 이상으로 검사해서, BCrypt 해시 모양의 값을 쓴다
-    private static final String HASH = "$2a$10$" + "a".repeat(53);
 
     @Autowired
     NotificationRepository notificationRepository;
