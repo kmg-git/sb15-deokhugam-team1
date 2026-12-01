@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,13 +16,18 @@ import java.util.UUID;
 
 public interface ReviewRepository extends JpaRepository<Review, UUID> {
 
-    //todo  댓글 서비스에서 임시로 사용중, 나중에 교체할 것
+    // 삭제되지 않은 리뷰만 중복 확인
+    boolean existsByBook_IdAndUser_IdAndDeletedAtIsNull(
+            UUID bookId,
+            UUID userId
+    );
+
+    // 댓글 서비스 임시용
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Review r where r.id = :id")
     Optional<Review> findByIdForUpdate(@Param("id") UUID id);
 
-
-    //todo 댓글 서비스 임시용, 등록 시 삭제되지 않은 리뷰를 잠근다.
+    // 댓글 서비스 임시용: 삭제되지 않은 리뷰 잠금
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Review r where r.id = :id and r.deletedAt is null")
     Optional<Review> findActiveByIdForUpdate(@Param("id") UUID id);
@@ -39,8 +45,17 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
 
     // 좋아요 처리를 위한 리뷰 비관적 쓰기 잠금 조회
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT r FROM Review r WHERE r.id = :reviewId AND r.deletedAt IS NULL")
+    @Query("""
+            SELECT r
+            FROM Review r
+            WHERE r.id = :reviewId
+              AND r.deletedAt IS NULL
+            """)
     Optional<Review> findByIdAndDeletedAtIsNullForUpdate(
             @Param("reviewId") UUID reviewId
     );
+
+    @Modifying
+    @Query("DELETE FROM Review r WHERE r.user.id = :userId")
+    void deleteAllByUserId(@Param("userId") UUID userId);
 }

@@ -29,6 +29,9 @@ import java.util.UUID;
 @Import({JpaConfig.class, PostgresTestConfig.class})
 class CommentRepositoryTest {
 
+    // schema.sql이 password를 60자 이상으로 검사한다.
+    private static final String HASH = "$2a$10$" + "a".repeat(53);
+
     private static final Instant EARLIER = Instant.parse("2026-11-26T01:00:00Z");
     private static final Instant CURSOR_TIME = EARLIER.plusSeconds(60);
     private static final Instant LATER = CURSOR_TIME.plusSeconds(60);
@@ -46,8 +49,8 @@ class CommentRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        author = new User("comment@test.com", "commenter", "password");
-        User otherAuthor = new User("other@test.com", "other", "password");
+        author = new User("comment@test.com", "commenter", HASH);
+        User otherAuthor = new User("other@test.com", "other", HASH);
         Book book = new Book("Title", "Author", "Description", "Publisher",
                 LocalDate.of(2026, 1, 1), null, null);
         entityManager.persist(author);

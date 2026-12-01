@@ -16,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @RestController
@@ -29,7 +30,7 @@ public class ReviewController {
     @GetMapping
     public ResponseEntity<ReviewPageResponse> search(
             @RequestHeader("Deokhugam-Request-User-ID") UUID requestUserId,
-            @ModelAttribute ReviewSearchRequest request
+           @Valid @ModelAttribute ReviewSearchRequest request
     ) {
         return ResponseEntity.ok(
                 reviewService.search(request, requestUserId)
@@ -78,6 +79,16 @@ public class ReviewController {
         return ResponseEntity.noContent().build();
     }
 
+    // 리뷰 물리 삭제
+    @DeleteMapping("/{reviewId}/hard")
+    public ResponseEntity<Void> hardDelete(
+            @PathVariable UUID reviewId,
+            @RequestHeader("Deokhugam-Request-User-ID") UUID userId
+    ) {
+        reviewService.hardDelete(reviewId, userId);
+        return ResponseEntity.noContent().build();
+    }
+
     // 특정 도서의 리뷰 목록 조회
     @GetMapping("/books/{bookId}")
     public ResponseEntity<Page<ReviewDto>> getAllByBook(
@@ -102,4 +113,6 @@ public class ReviewController {
                 reviewService.toggleLike(reviewId, userId)
         );
     }
+
+
 }

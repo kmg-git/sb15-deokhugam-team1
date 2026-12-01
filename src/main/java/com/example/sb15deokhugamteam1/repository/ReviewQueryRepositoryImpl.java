@@ -2,16 +2,20 @@
 package com.example.sb15deokhugamteam1.repository;
 
 import com.example.sb15deokhugamteam1.entity.Review;
+import com.example.sb15deokhugamteam1.exception.review.InvalidReviewQueryException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Repository
 public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -26,90 +30,118 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
             Instant after,
             int limit
     ) {
-        // 1. 기본 JPQL 생성
         StringBuilder jpql = new StringBuilder("""
                 SELECT r
                 FROM Review r
                 WHERE r.deletedAt IS NULL
                 """);
 
-        // 2. 작성자 ID 검색 조건
         if (userId != null) {
-            jpql.append(" AND r.user.id = :userId");
+            jpql.append(" AND r.user.id = :userId ");
         }
 
-        // 3. 도서 ID 검색 조건
         if (bookId != null) {
-            jpql.append(" AND r.book.id = :bookId");
+            jpql.append(" AND r.book.id = :bookId ");
         }
 
-        // 4. 닉네임 또는 리뷰 내용 검색 조건
         if (keyword != null && !keyword.isBlank()) {
             jpql.append("""
-                    AND (
-                        LOWER(r.user.nickname) LIKE LOWER(:keyword)
-                        OR LOWER(r.content) LIKE LOWER(:keyword)
-                    )
+                     AND (
+                         LOWER(r.user.nickname) LIKE LOWER(:keyword)
+                         OR LOWER(r.content) LIKE LOWER(:keyword)
+                         OR LOWER(r.book.title) LIKE LOWER(:keyword)
+                     )
                     """);
         }
 
-        // 5. 정렬 기준 설정
-        String actualOrderBy = orderBy == null ? "createdAt" : orderBy;
+        String actualOrderBy = orderBy == null || orderBy.isBlank()
+                ? "createdAt"
+                : orderBy;
 
         String sortField = switch (actualOrderBy) {
             case "createdAt" -> "r.createdAt";
             case "rating" -> "r.rating";
-            default -> throw new IllegalArgumentException(
+            default -> throw new InvalidReviewQueryException(
                     "지원하지 않는 정렬 기준입니다."
             );
         };
 
-        // 6. 정렬 방향 설정
-        String sortDirection = switch (
-                direction == null ? "DESC" : direction
-                ) {
+        String actualDirection = direction == null || direction.isBlank()
+                ? "DESC"
+                : direction.toUpperCase(Locale.ROOT);
+
+        String sortDirection = switch (actualDirection) {
             case "ASC" -> "ASC";
             case "DESC" -> "DESC";
-            default -> throw new IllegalArgumentException(
+            default -> throw new InvalidReviewQueryException(
                     "지원하지 않는 정렬 방향입니다."
             );
         };
 
         boolean isAsc = "ASC".equals(sortDirection);
 
-        // 7. 커서 값 보관
         Integer cursorRating = null;
         Instant cursorCreatedAt = null;
         UUID cursorId = null;
 
+        // 보조 커서는 페이지 커서와 함께 전달해야 한다.
+        if ((cursor == null || cursor.isBlank()) && after != null) {
+            throw new InvalidReviewQueryException(
+                    "보조 커서는 페이지 커서와 함께 전달해야 합니다."
+            );
+        }
+
         if (cursor != null && !cursor.isBlank()) {
-            String[] cursorParts = cursor.split("\\|");
+            String[] cursorParts = cursor.split("\\|", -1);
 
-            try {
-                if ("rating".equals(actualOrderBy)) {
-                    if (cursorParts.length != 3) {
-                        throw new IllegalArgumentException();
-                    }
+            if ("rating".equals(actualOrderBy)) {
+                if (cursorParts.length != 3) {
+                    throw new InvalidReviewQueryException(
+                            "평점 정렬 커서 형식이 올바르지 않습니다."
+                    );
+                }
 
+                try {
                     cursorRating = Integer.parseInt(cursorParts[0]);
                     cursorCreatedAt = Instant.parse(cursorParts[1]);
                     cursorId = UUID.fromString(cursorParts[2]);
+                } catch (DateTimeParseException | IllegalArgumentException e) {
+                    throw new InvalidReviewQueryException(
+                            "잘못된 페이지 커서입니다."
+                    );
+                }
 
-                } else {
-                    if (cursorParts.length != 2) {
-                        throw new IllegalArgumentException();
-                    }
+                // 평점 커서는 1~5 범위만 허용한다.
+                if (cursorRating < 1 || cursorRating > 5) {
+                    throw new InvalidReviewQueryException(
+                            "평점 커서는 1~5 범위만 허용합니다."
+                    );
+                }
 
+            } else {
+                if (cursorParts.length != 2) {
+                    throw new InvalidReviewQueryException(
+                            "생성일 정렬 커서 형식이 올바르지 않습니다."
+                    );
+                }
+
+                try {
                     cursorCreatedAt = Instant.parse(cursorParts[0]);
                     cursorId = UUID.fromString(cursorParts[1]);
+                } catch (DateTimeParseException | IllegalArgumentException e) {
+                    throw new InvalidReviewQueryException(
+                            "잘못된 페이지 커서입니다."
+                    );
                 }
-            } catch (RuntimeException e) {
-                throw new IllegalArgumentException(
-                        "잘못된 페이지 커서입니다."
+            }
+
+            // 커서 파싱 성공 후 보조 커서를 검증한다.
+            if (after != null && !after.equals(cursorCreatedAt)) {
+                throw new InvalidReviewQueryException(
+                        "커서와 보조 커서가 일치하지 않습니다."
                 );
             }
 
-            // 8. 다음 페이지 조회 조건
             if ("rating".equals(actualOrderBy)) {
                 if (isAsc) {
                     jpql.append("""
@@ -142,7 +174,6 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
                             )
                             """);
                 }
-
             } else {
                 if (isAsc) {
                     jpql.append("""
@@ -168,7 +199,6 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
             }
         }
 
-        // 9. 정렬 조건 추가
         jpql.append(" ORDER BY ")
                 .append(sortField)
                 .append(" ")
@@ -182,13 +212,11 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
         jpql.append(", r.id ")
                 .append(sortDirection);
 
-        // 10. JPQL을 쿼리 객체로 변환
         var query = entityManager.createQuery(
                 jpql.toString(),
                 Review.class
         );
 
-        // 11. 검색 파라미터 전달
         if (userId != null) {
             query.setParameter("userId", userId);
         }
@@ -204,7 +232,6 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
             );
         }
 
-        // 12. 커서 파라미터 전달
         if (cursorId != null) {
             query.setParameter("cursorId", cursorId);
             query.setParameter("cursorCreatedAt", cursorCreatedAt);
@@ -214,7 +241,6 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
             }
         }
 
-        // 13. 조회 결과 반환
         return query
                 .setMaxResults(limit + 1)
                 .getResultList();
@@ -226,40 +252,35 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
             UUID bookId,
             String keyword
     ) {
-        // 1. 전체 리뷰 개수를 세는 JPQL 생성
         StringBuilder jpql = new StringBuilder("""
                 SELECT COUNT(r)
                 FROM Review r
                 WHERE r.deletedAt IS NULL
                 """);
 
-        // 2. 작성자 ID 검색 조건
         if (userId != null) {
-            jpql.append(" AND r.user.id = :userId");
+            jpql.append(" AND r.user.id = :userId ");
         }
 
-        // 3. 도서 ID 검색 조건
         if (bookId != null) {
-            jpql.append(" AND r.book.id = :bookId");
+            jpql.append(" AND r.book.id = :bookId ");
         }
 
-        // 4. 닉네임 또는 리뷰 내용 검색 조건
         if (keyword != null && !keyword.isBlank()) {
             jpql.append("""
-                    AND (
-                        LOWER(r.user.nickname) LIKE LOWER(:keyword)
-                        OR LOWER(r.content) LIKE LOWER(:keyword)
-                    )
+                     AND (
+                         LOWER(r.user.nickname) LIKE LOWER(:keyword)
+                         OR LOWER(r.content) LIKE LOWER(:keyword)
+                         OR LOWER(r.book.title) LIKE LOWER(:keyword)
+                     )
                     """);
         }
 
-        // 5. JPQL을 쿼리 객체로 변환
         var query = entityManager.createQuery(
                 jpql.toString(),
                 Long.class
         );
 
-        // 6. 검색 파라미터 전달
         if (userId != null) {
             query.setParameter("userId", userId);
         }
@@ -275,7 +296,6 @@ public class ReviewQueryRepositoryImpl implements ReviewQueryRepository {
             );
         }
 
-        // 7. 검색 조건에 해당하는 리뷰 개수 반환
         return query.getSingleResult();
     }
 }
