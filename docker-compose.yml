@@ -10,6 +10,9 @@ services:
     # application.yaml도 포트 바꿔야 함
     ports:
       - "5433:5432"
+    # DB 데이터가 비어 있을 때만 한 번 실행된다. schema.sql이 바뀌면 컨테이너와 볼륨을 새로 만들어야 한다
+    volumes:
+      - ./src/main/resources/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
   app:
     build: .
     container_name: deokhugam-app
@@ -20,7 +23,7 @@ services:
       S3_BUCKET: ${S3_BUCKET}
       KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY}
       OCR_SPACE_API_KEY: ${OCR_SPACE_API_KEY}
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_DATASOURCE_URL: ${DB_URL}
       SPRING_DATASOURCE_USERNAME: ${DB_USER}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}

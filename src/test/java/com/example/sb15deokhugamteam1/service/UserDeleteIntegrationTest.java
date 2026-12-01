@@ -22,7 +22,7 @@ import java.time.temporal.ChronoUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DataJpaTest(properties = {"spring.test.database.replace=NONE", "spring.jpa.hibernate.ddl-auto=none", "spring.sql.init.mode=always"})
+@DataJpaTest(properties = "spring.test.database.replace=NONE")
 @Import({JpaConfig.class, PostgresTestConfig.class, PasswordEncoderConfig.class, UserService.class})
 public class UserDeleteIntegrationTest {
 

@@ -27,6 +27,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Transactional
 public class NotificationRepositoryTest {
 
+    // schema.sql이 password를 60자 이상으로 검사한다.
+    private static final String HASH = "$2a$10$" + "a".repeat(53);
+
     private static final Instant T1 = Instant.parse("2026-11-26T01:00:00Z");
     private static final Instant T2 = Instant.parse("2026-11-26T02:00:00Z");
     private static final Instant T3 = Instant.parse("2026-11-26T03:00:00Z");
@@ -55,12 +58,15 @@ public class NotificationRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        owner = userRepository.save(new User("owner@test.com", "소유자", "password"));
-        other = userRepository.save(new User("other@test.com", "다른사람", "password"));
+        owner = userRepository.save(new User("owner@test.com", "소유자", HASH));
+        other = userRepository.save(new User("other@test.com", "다른사람", HASH));
         Book book = bookRepository.save(
                 new Book("제목", "저자", "설명", "출판사", LocalDate.of(2026, 1, 1), null, null));
+        // 한 사용자는 같은 책에 리뷰를 하나만 쓸 수 있어 책을 나눈다
+        Book otherBook = bookRepository.save(
+                new Book("다른 제목", "저자", "설명", "출판사", LocalDate.of(2026, 1, 1), null, null));
         firstReview = reviewRepository.save(new Review(book, owner, "첫 번째 리뷰", 5));
-        secondReview = reviewRepository.save(new Review(book, owner, "두 번째 리뷰", 4));
+        secondReview = reviewRepository.save(new Review(otherBook, owner, "두 번째 리뷰", 4));
     }
 
     @Test
