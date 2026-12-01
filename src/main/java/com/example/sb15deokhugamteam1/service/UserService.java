@@ -16,6 +16,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Service
@@ -104,5 +106,11 @@ public class UserService {
                 .orElseThrow(() -> new UserNotFoundException(userId));
 
         userRepository.delete(user);
+    }
+
+    // 논리 삭제 후 1일이 지난 유저를 물리 삭제한다.
+    @Transactional
+    public void hardDeleteExpired() {
+        userRepository.deleteByDeletedAtBefore(Instant.now().minus(1, ChronoUnit.DAYS));
     }
 }
