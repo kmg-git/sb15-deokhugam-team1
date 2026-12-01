@@ -36,7 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 // 클래스에 @Transactional을 붙이지 않는다. 붙이면 테스트가 끝날 때까지 커밋되지 않아 AFTER_COMMIT을 확인할 수 없다.
 // 대신 실제로 커밋된 데이터를 @AfterEach에서 직접 지운다.
 
-@SpringBootTest
+@SpringBootTest(properties = {"spring.jpa.hibernate.ddl-auto=none", "spring.sql.init.mode=always"})
 @Import(PostgresTestConfig.class)
 public class NotificationEventListenerIntegrationTest {
 
@@ -45,6 +45,7 @@ public class NotificationEventListenerIntegrationTest {
 
     // 정리할 때 알림을 한 번에 가져올 최대 개수(이 테스트에서 만드는 알림은 몇 개 안 된다)
     private static final int CLEANUP_LIMIT = 100;
+    private static final String HASH = "$2a$10$" + "a".repeat(53);
 
     @Autowired
     ApplicationEventPublisher eventPublisher;
