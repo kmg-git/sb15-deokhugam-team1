@@ -7,12 +7,15 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface ReviewLikeRepository extends JpaRepository<ReviewLike, UUID> {
+
+
 
 
     // 특정 사용자가 특정 리뷰에 좋아요를 눌렀는지 조회

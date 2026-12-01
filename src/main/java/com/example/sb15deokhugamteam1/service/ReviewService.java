@@ -24,11 +24,11 @@ import com.example.sb15deokhugamteam1.exception.review.ReviewForbiddenException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewNotFoundException;
 import com.example.sb15deokhugamteam1.mapper.dto.ReviewMapper;
 import com.example.sb15deokhugamteam1.repository.BookRepository;
+import com.example.sb15deokhugamteam1.repository.ReviewCleanupRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewLikeRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewQueryRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
-
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -47,6 +47,7 @@ public class ReviewService {
     private final ReviewQueryRepository reviewQueryRepository;
     private final ReviewLikeRepository reviewLikeRepository;
     private final NotificationService notificationService;
+    private final ReviewCleanupRepository reviewCleanupRepository;
 
     // 리뷰 등록
     @Transactional
@@ -197,6 +198,7 @@ public class ReviewService {
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new ReviewNotFoundException(reviewId));
 
+        // 작성자 확인
         if (!review.getUser().getId().equals(userId)) {
             throw new ReviewForbiddenException(reviewId);
         }
@@ -216,8 +218,12 @@ public class ReviewService {
             }
         }
 
-        // 리뷰 물리 삭제
-        // DB의 ON DELETE CASCADE가 좋아요, 댓글, 알림을 함께 삭제
+        // 외래 키 제약 조건을 고려해 연관 데이터부터 삭제
+        reviewCleanupRepository.deleteNotificationsByReviewId(reviewId);
+        reviewCleanupRepository.deleteCommentsByReviewId(reviewId);
+        reviewLikeRepository.deleteAllByReviewId(reviewId);
+
+        // 마지막으로 리뷰 물리 삭제
         reviewRepository.delete(review);
     }
 

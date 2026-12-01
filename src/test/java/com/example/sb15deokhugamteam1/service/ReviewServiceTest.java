@@ -24,6 +24,7 @@ import com.example.sb15deokhugamteam1.exception.review.ReviewAlreadyExistsExcept
 import com.example.sb15deokhugamteam1.exception.review.ReviewForbiddenException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewNotFoundException;
 import com.example.sb15deokhugamteam1.repository.BookRepository;
+import com.example.sb15deokhugamteam1.repository.ReviewCleanupRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewLikeRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewQueryRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewRepository;
@@ -64,6 +65,9 @@ class ReviewServiceTest {
 
     @Mock
     private NotificationService notificationService;
+
+    @Mock
+    private ReviewCleanupRepository reviewCleanupRepository;
 
     @InjectMocks
     private ReviewService reviewService;
