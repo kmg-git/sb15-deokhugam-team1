@@ -45,7 +45,6 @@ public class NotificationEventListenerIntegrationTest {
 
     // 정리할 때 알림을 한 번에 가져올 최대 개수(이 테스트에서 만드는 알림은 몇 개 안 된다)
     private static final int CLEANUP_LIMIT = 100;
-    private static final String HASH = "$2a$10$" + "a".repeat(53);
 
     @Autowired
     ApplicationEventPublisher eventPublisher;
