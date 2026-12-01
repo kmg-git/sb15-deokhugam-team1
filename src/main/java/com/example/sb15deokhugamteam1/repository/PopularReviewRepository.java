@@ -16,6 +16,8 @@ public interface PopularReviewRepository extends JpaRepository<PopularReview, UU
 
     Optional<PopularReview> findTopByPeriodOrderByBaseDateDesc(Period period);
 
+    long countByPeriodAndBaseDate(Period period, LocalDate baseDate);
+
     Optional<PopularReview> findByPeriodAndBaseDateAndReviewId(
             Period period,
             LocalDate baseDate,

@@ -313,7 +313,8 @@ public class DashboardAggregationService {
             case MONTHLY ->
                     new Instant[]{baseDate.minusDays(30).atStartOfDay(DEFAULT_ZONE).toInstant(),
                             endExclusive};
-            case ALL_TIME -> new Instant[]{null, null};
+            // PostgreSQL은 타입을 알 수 없는 null 파라미터를 거부하므로 시작점을 명시한다
+            case ALL_TIME -> new Instant[]{Instant.EPOCH, endExclusive};
         };
     }
 }

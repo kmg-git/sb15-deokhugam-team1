@@ -74,7 +74,7 @@ public class PopularBookQueryService {
                 nextCursor,
                 nextAfter,
                 size,
-                (long) content.size(),
+                popularBookRepository.countByPeriodAndBaseDate(period, targetBaseDate),
                 hasNext
         );
     }

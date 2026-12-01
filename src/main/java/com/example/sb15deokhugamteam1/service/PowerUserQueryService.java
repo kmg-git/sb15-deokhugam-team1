@@ -74,7 +74,7 @@ public class PowerUserQueryService {
                 nextCursor,
                 nextAfter,
                 size,
-                (long) content.size(),
+                powerUserRepository.countByPeriodAndBaseDate(period, targetBaseDate),
                 hasNext
         );
     }

@@ -16,6 +16,8 @@ public interface PopularBookRepository extends JpaRepository<PopularBook, UUID> 
 
     Optional<PopularBook> findTopByPeriodOrderByBaseDateDesc(Period period);
 
+    long countByPeriodAndBaseDate(Period period, LocalDate baseDate);
+
     Optional<PopularBook> findByPeriodAndBaseDateAndBookId(
             Period period,
             LocalDate baseDate,

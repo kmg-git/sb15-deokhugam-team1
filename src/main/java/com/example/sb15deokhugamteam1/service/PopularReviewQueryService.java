@@ -74,7 +74,7 @@ public class PopularReviewQueryService {
                 nextCursor,
                 nextAfter,
                 size,
-                (long) content.size(),
+                popularReviewRepository.countByPeriodAndBaseDate(period, targetBaseDate),
                 hasNext
         );
     }
