@@ -242,4 +242,17 @@ public class UserServiceTest {
         assertThatThrownBy(() -> userService.hardDelete(userId, userId))
                 .isInstanceOf(UserNotFoundException.class);
     }
+
+    /** 스케줄러 테스트 **/
+
+    @Test
+    @DisplayName(value = "논리 삭제 후 1일이 지난 유저를 지운다")
+    void hard_delete_expired() {
+        userService.hardDeleteExpired();
+
+        // 저장소에 넘긴 시각이 (오차 1분 추가하고) 지금으로 부터 1일 전 인지 본다.
+        ArgumentCaptor<Instant> captor = ArgumentCaptor.forClass(Instant.class);
+        verify(userRepository).deleteByDeletedAtBefore(captor.capture());
+        assertThat(captor.getValue()).isCloseTo(Instant.now().minus(1, ChronoUnit.DAYS), within(1, ChronoUnit.MINUTES));
+    }
 }
