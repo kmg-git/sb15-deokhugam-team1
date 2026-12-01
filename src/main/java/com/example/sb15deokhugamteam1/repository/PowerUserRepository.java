@@ -14,7 +14,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface PowerUserRepository extends JpaRepository<PowerUser, UUID> {
 
-    Optional<PowerUser> findTopByPeriodOrderByBaseDateDesc(Period period);
+    long countByPeriodAndBaseDate(Period period, LocalDate baseDate);
 
     Optional<PowerUser> findByPeriodAndBaseDateAndUserId(
             Period period,

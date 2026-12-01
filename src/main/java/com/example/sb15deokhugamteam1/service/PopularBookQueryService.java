@@ -5,6 +5,7 @@ import com.example.sb15deokhugamteam1.dto.response.PopularBookDto;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PopularBook;
 import com.example.sb15deokhugamteam1.mapper.dto.PopularBookMapper;
+import com.example.sb15deokhugamteam1.repository.DashboardSnapshotDateRepository;
 import com.example.sb15deokhugamteam1.repository.PopularBookRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PopularBookQueryService {
 
     private final PopularBookRepository popularBookRepository;
+    private final DashboardSnapshotDateRepository snapshotDateRepository;
     private final PopularBookMapper popularBookMapper;
 
     public CursorPageResponsePopularBookDto getPopularBooks(
@@ -31,9 +33,7 @@ public class PopularBookQueryService {
     ) {
         LocalDate targetBaseDate = (baseDate != null)
                 ? baseDate
-                : popularBookRepository.findTopByPeriodOrderByBaseDateDesc(period)
-                        .map(PopularBook::getBaseDate)
-                        .orElse(null);
+                : snapshotDateRepository.findLatest(period).orElse(null);
 
         if (targetBaseDate == null) {
             return new CursorPageResponsePopularBookDto(
@@ -74,7 +74,7 @@ public class PopularBookQueryService {
                 nextCursor,
                 nextAfter,
                 size,
-                (long) content.size(),
+                popularBookRepository.countByPeriodAndBaseDate(period, targetBaseDate),
                 hasNext
         );
     }

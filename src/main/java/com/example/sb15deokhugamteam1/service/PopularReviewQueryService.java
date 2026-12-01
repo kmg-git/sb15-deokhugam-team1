@@ -5,6 +5,7 @@ import com.example.sb15deokhugamteam1.dto.response.PopularReviewDto;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.entity.PopularReview;
 import com.example.sb15deokhugamteam1.mapper.dto.PopularReviewMapper;
+import com.example.sb15deokhugamteam1.repository.DashboardSnapshotDateRepository;
 import com.example.sb15deokhugamteam1.repository.PopularReviewRepository;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PopularReviewQueryService {
 
     private final PopularReviewRepository popularReviewRepository;
+    private final DashboardSnapshotDateRepository snapshotDateRepository;
     private final PopularReviewMapper popularReviewMapper;
 
     public CursorPageResponsePopularReviewDto getPopularReviews(
@@ -31,9 +33,7 @@ public class PopularReviewQueryService {
     ) {
         LocalDate targetBaseDate = (baseDate != null)
                 ? baseDate
-                : popularReviewRepository.findTopByPeriodOrderByBaseDateDesc(period)
-                        .map(PopularReview::getBaseDate)
-                        .orElse(null);
+                : snapshotDateRepository.findLatest(period).orElse(null);
 
         if (targetBaseDate == null) {
             return new CursorPageResponsePopularReviewDto(
@@ -74,7 +74,7 @@ public class PopularReviewQueryService {
                 nextCursor,
                 nextAfter,
                 size,
-                (long) content.size(),
+                popularReviewRepository.countByPeriodAndBaseDate(period, targetBaseDate),
                 hasNext
         );
     }

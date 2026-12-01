@@ -96,7 +96,7 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
     }
 
     /**
-     * 1. 인기 도서 집계 원천: 활성 도서·활성 리뷰 기준 기간 내 리뷰 수와 평균 평점
+     * 1. 인기 도서 집계 원천: 활성 도서 기준 기간 내 리뷰 수와 평균 평점 (논리 삭제된 리뷰도 포함)
      */
     @Query("""
             SELECT
@@ -109,10 +109,9 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
               b.createdAt AS bookCreatedAt
             FROM Review r
             JOIN r.book b
-            WHERE r.deletedAt IS NULL
-              AND b.deletedAt IS NULL
-              AND (:startInclusive IS NULL OR r.createdAt >= :startInclusive)
-              AND (:endExclusive IS NULL OR r.createdAt < :endExclusive)
+            WHERE b.deletedAt IS NULL
+              AND r.createdAt >= :startInclusive
+              AND r.createdAt < :endExclusive
             GROUP BY b.id, b.title, b.author, b.thumbnailUrl, b.createdAt
             """)
     List<PopularBookRaw> findPopularBookRaw(
@@ -121,7 +120,7 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
     );
 
     /**
-     * 2. 인기 리뷰 집계 원천: 활성 리뷰·도서·작성자 기준 좋아요 수와 기간 내 댓글 수
+     * 2. 인기 리뷰 집계 원천: 기간 내 좋아요나 댓글이 있는 활성 리뷰 (작성 시점 무관, 논리 삭제된 댓글도 포함)
      */
     @Query("""
             SELECT
@@ -140,13 +139,25 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
             JOIN r.user u
             LEFT JOIN Comment c
               ON c.review = r
-             AND (:startInclusive IS NULL OR c.createdAt >= :startInclusive)
-             AND (:endExclusive IS NULL OR c.createdAt < :endExclusive)
+             AND c.createdAt >= :startInclusive
+             AND c.createdAt < :endExclusive
             WHERE r.deletedAt IS NULL
               AND b.deletedAt IS NULL
               AND u.deletedAt IS NULL
-              AND (:startInclusive IS NULL OR r.createdAt >= :startInclusive)
-              AND (:endExclusive IS NULL OR r.createdAt < :endExclusive)
+              AND (
+                EXISTS (
+                  SELECT 1 FROM ReviewLike rl
+                  WHERE rl.review = r
+                    AND rl.createdAt >= :startInclusive
+                    AND rl.createdAt < :endExclusive
+                )
+                OR EXISTS (
+                  SELECT 1 FROM Comment ac
+                  WHERE ac.review = r
+                    AND ac.createdAt >= :startInclusive
+                    AND ac.createdAt < :endExclusive
+                )
+              )
             GROUP BY
               r.id, b.id, b.title, b.thumbnailUrl,
               u.id, u.nickname, r.content, r.rating, r.createdAt
@@ -161,10 +172,8 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
               rl.review.id AS reviewId,
               COUNT(rl.id) AS likeCount
             FROM ReviewLike rl
-            JOIN rl.review r
-            WHERE r.deletedAt IS NULL
-              AND (:startInclusive IS NULL OR rl.createdAt >= :startInclusive)
-              AND (:endExclusive IS NULL OR rl.createdAt < :endExclusive)
+            WHERE rl.createdAt >= :startInclusive
+              AND rl.createdAt < :endExclusive
             GROUP BY rl.review.id
             """)
     List<ReviewLikeCountRaw> findPeriodReviewLikeCountsRaw(
@@ -173,7 +182,7 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
     );
 
     /**
-     * 3-a. 파워 유저 집계 원천: 기간 내 작성한 활성 리뷰별 좋아요 수와 기간 내 댓글 수
+     * 3-a. 파워 유저 집계 원천: 기간 내 작성한 리뷰별 댓글 수 (논리 삭제된 리뷰·댓글도 포함)
      */
     @Query("""
             SELECT
@@ -186,12 +195,11 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
             JOIN r.user u
             LEFT JOIN Comment c
               ON c.review = r
-             AND (:startInclusive IS NULL OR c.createdAt >= :startInclusive)
-             AND (:endExclusive IS NULL OR c.createdAt < :endExclusive)
-            WHERE r.deletedAt IS NULL
-              AND u.deletedAt IS NULL
-              AND (:startInclusive IS NULL OR r.createdAt >= :startInclusive)
-              AND (:endExclusive IS NULL OR r.createdAt < :endExclusive)
+             AND c.createdAt >= :startInclusive
+             AND c.createdAt < :endExclusive
+            WHERE u.deletedAt IS NULL
+              AND r.createdAt >= :startInclusive
+              AND r.createdAt < :endExclusive
             GROUP BY u.id, u.nickname, u.createdAt, r.id
             """)
     List<UserReviewActivityRaw> findUserReviewActivityRaw(
@@ -207,11 +215,9 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
               COUNT(rl.id) AS likeCount
             FROM ReviewLike rl
             JOIN rl.user u
-            JOIN rl.review r
             WHERE u.deletedAt IS NULL
-              AND r.deletedAt IS NULL
-              AND (:startInclusive IS NULL OR rl.createdAt >= :startInclusive)
-              AND (:endExclusive IS NULL OR rl.createdAt < :endExclusive)
+              AND rl.createdAt >= :startInclusive
+              AND rl.createdAt < :endExclusive
             GROUP BY u.id, u.nickname, u.createdAt
             """)
     List<UserLikeCountRaw> findUserParticipatedLikeCountsRaw(
@@ -220,7 +226,7 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
     );
 
     /**
-     * 3-b. 파워 유저 집계 원천: 기간 내 사용자가 작성한 댓글 수
+     * 3-b. 파워 유저 집계 원천: 기간 내 사용자가 작성한 댓글 수 (논리 삭제된 댓글도 포함)
      */
     @Query("""
             SELECT
@@ -230,11 +236,9 @@ public interface DashboardAggregationRepository extends JpaRepository<Review, UU
               COUNT(c.id) AS commentCount
             FROM Comment c
             JOIN c.user u
-            JOIN c.review r
             WHERE u.deletedAt IS NULL
-              AND r.deletedAt IS NULL
-              AND (:startInclusive IS NULL OR c.createdAt >= :startInclusive)
-              AND (:endExclusive IS NULL OR c.createdAt < :endExclusive)
+              AND c.createdAt >= :startInclusive
+              AND c.createdAt < :endExclusive
             GROUP BY u.id, u.nickname, u.createdAt
             """)
     List<UserCommentCountRaw> findUserCommentCountsRaw(

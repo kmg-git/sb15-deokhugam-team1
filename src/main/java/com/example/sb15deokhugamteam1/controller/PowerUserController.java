@@ -3,8 +3,11 @@ package com.example.sb15deokhugamteam1.controller;
 import com.example.sb15deokhugamteam1.dto.page.CursorPageResponsePowerUserDto;
 import com.example.sb15deokhugamteam1.entity.Period;
 import com.example.sb15deokhugamteam1.service.PowerUserQueryService;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,17 +25,17 @@ public class PowerUserController {
     @GetMapping
     public ResponseEntity<CursorPageResponsePowerUserDto> getPowerUsers(
             @RequestParam(defaultValue = "DAILY") Period period,
-            @RequestParam(defaultValue = "ASC") String direction,
+            @RequestParam(defaultValue = "ASC") Sort.Direction direction,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant after,
-            @RequestParam(defaultValue = "50") int limit
+            @RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit
     ) {
-        Long cursorRank = (cursor == null || cursor.isBlank()) ? null : Long.parseLong(cursor);
+        Long cursorRank = RankCursorParser.parse(cursor);
         CursorPageResponsePowerUserDto response = powerUserQueryService.getPowerUsers(
                 period,
                 null,
                 cursorRank,
-                direction,
+                direction.name(),
                 limit
         );
         return ResponseEntity.ok(response);
