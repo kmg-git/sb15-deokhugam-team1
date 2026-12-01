@@ -30,8 +30,8 @@ services:
       KAKAO_REST_API_KEY: ${KAKAO_REST_API_KEY}
       OCR_SPACE_API_KEY: ${OCR_SPACE_API_KEY}
       SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO:-validate}
-      SPRING_DATASOURCE_URL: ${DB_URL:jdbc:postgresql://localhost:5433/deokhugam_db}
-      SPRING_DATASOURCE_USERNAME: ${DB_USER:postgres}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_URL: ${DB_URL:-jdbc:postgresql://localhost:5432/deokhugam_db}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-postgres}
     ports:
       - "8080:8080"
