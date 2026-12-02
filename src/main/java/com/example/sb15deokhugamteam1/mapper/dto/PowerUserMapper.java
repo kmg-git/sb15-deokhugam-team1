@@ -11,45 +11,45 @@ import org.springframework.stereotype.Component;
 @Component
 public class PowerUserMapper {
 
-  public PowerUser toEntity(
-      UUID userId,
-      String nickname,
-      Period period,
-      LocalDate baseDate,
-      Long rank,
-      Double score,
-      Double reviewScoreSum,
-      Long likeCount,
-      Long commentCount
-  ) {
-    return PowerUser.builder()
-        .userId(userId)
-        .nickname(nickname)
-        .period(period)
-        .baseDate(baseDate)
-        .rank(rank)
-        .score(score)
-        .reviewScoreSum(reviewScoreSum)
-        .likeCount(likeCount)
-        .commentCount(commentCount)
-        .build();
-  }
-
-
-  public PowerUserDto toDto(PowerUser entity) {
-    if (entity == null) {
-      return null;
+    public PowerUser toEntity(
+            UUID userId,
+            String nickname,
+            Period period,
+            LocalDate baseDate,
+            Long rank,
+            Double score,
+            Double reviewScoreSum,
+            Long likeCount,
+            Long commentCount
+    ) {
+        return PowerUser.builder()
+                .userId(userId)
+                .nickname(nickname)
+                .period(period)
+                .baseDate(baseDate)
+                .rank(rank)
+                .score(score)
+                .reviewScoreSum(reviewScoreSum)
+                .likeCount(likeCount)
+                .commentCount(commentCount)
+                .build();
     }
-    return new PowerUserDto(
-        entity.getUserId(),
-        entity.getNickname(),
-        entity.getPeriod(),
-        entity.getCreatedAt(),
-        entity.getRank(),
-        entity.getScore(),
-        entity.getReviewScoreSum(),
-        entity.getLikeCount(),
-        entity.getCommentCount()
-    );
-  }
+
+
+    public PowerUserDto toDto(PowerUser entity) {
+        if (entity == null) {
+            return null;
+        }
+        return new PowerUserDto(
+                entity.getUserId(),
+                entity.getNickname(),
+                entity.getPeriod(),
+                entity.getCreatedAt(),
+                entity.getRank(),
+                entity.getScore(),
+                entity.getReviewScoreSum(),
+                entity.getLikeCount(),
+                entity.getCommentCount()
+        );
+    }
 }
