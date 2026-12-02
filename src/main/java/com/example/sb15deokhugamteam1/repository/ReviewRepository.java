@@ -55,7 +55,31 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             @Param("reviewId") UUID reviewId
     );
 
+    // 사용자 물리 삭제 시 리뷰 삭제
     @Modifying
     @Query("DELETE FROM Review r WHERE r.user.id = :userId")
     void deleteAllByUserId(@Param("userId") UUID userId);
+
+    // 좋아요 수 증가
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE Review r
+            SET r.likeCount = r.likeCount + 1
+            WHERE r.id = :reviewId
+              AND r.deletedAt IS NULL
+            """)
+    int increaseLikeCount(@Param("reviewId") UUID reviewId);
+
+    // 좋아요 수 감소
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE Review r
+            SET r.likeCount = CASE
+                WHEN r.likeCount > 0 THEN r.likeCount - 1
+                ELSE 0
+            END
+            WHERE r.id = :reviewId
+              AND r.deletedAt IS NULL
+            """)
+    int decreaseLikeCount(@Param("reviewId") UUID reviewId);
 }

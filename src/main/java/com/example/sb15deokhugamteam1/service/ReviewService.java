@@ -1,3 +1,4 @@
+
 package com.example.sb15deokhugamteam1.service;
 
 import java.time.Instant;
@@ -29,8 +30,13 @@ import com.example.sb15deokhugamteam1.repository.ReviewLikeRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewQueryRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
+
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -41,12 +47,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ReviewService {
 
+    private static final String ACTIVE_REVIEW_UNIQUE_CONSTRAINT =
+            "uq_reviews_active_book_user";
+
     private final ReviewRepository reviewRepository;
     private final BookRepository bookRepository;
     private final UserRepository userRepository;
     private final ReviewQueryRepository reviewQueryRepository;
     private final ReviewLikeRepository reviewLikeRepository;
-    private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;
     private final ReviewCleanupRepository reviewCleanupRepository;
 
     // 리뷰 등록
@@ -82,8 +91,19 @@ public class ReviewService {
                 request.getRating()
         );
 
-        // 리뷰 저장
-        Review savedReview = reviewRepository.saveAndFlush(review);
+        // 리뷰 저장 및 DB 중복 제약 조건 예외 처리
+        Review savedReview;
+
+        try {
+            savedReview = reviewRepository.saveAndFlush(review);
+        } catch (DataIntegrityViolationException exception) {
+
+            if (isActiveReviewUniqueViolation(exception)) {
+                throw new ReviewAlreadyExistsException(book.getId());
+            }
+
+            throw exception;
+        }
 
         // 도서 리뷰 통계 증가
         int updatedCount = bookRepository.increaseReview(
@@ -98,6 +118,25 @@ public class ReviewService {
         }
 
         return ReviewMapper.toDto(savedReview);
+    }
+
+    // 활성 리뷰 중복 제약 조건 위반 여부 확인
+    private boolean isActiveReviewUniqueViolation(Throwable exception) {
+
+        Throwable cause = exception;
+
+        while (cause != null) {
+
+            if (cause instanceof ConstraintViolationException violation) {
+                return ACTIVE_REVIEW_UNIQUE_CONSTRAINT.equals(
+                        violation.getConstraintName()
+                );
+            }
+
+            cause = cause.getCause();
+        }
+
+        return false;
     }
 
     // 리뷰 수정
@@ -177,7 +216,7 @@ public class ReviewService {
         // 논리 삭제
         review.softDelete();
 
-        // 통계 감소
+        // 도서 통계 감소
         int updatedCount = bookRepository.decreaseReview(
                 bookId,
                 oldRating
@@ -382,16 +421,19 @@ public class ReviewService {
     @Transactional
     public ReviewLikeDto toggleLike(UUID reviewId, UUID userId) {
 
+        // 동시성 제어를 위해 비관적 락으로 리뷰 조회
         Review review = reviewRepository
                 .findByIdAndDeletedAtIsNullForUpdate(reviewId)
                 .orElseThrow(() -> new ReviewNotFoundException(reviewId));
 
+        // 삭제되지 않은 사용자 조회
         User user = userRepository.findById(userId)
                 .filter(foundUser -> foundUser.getDeletedAt() == null)
                 .orElseThrow(() ->
                         new EntityNotFoundException("사용자를 찾을 수 없습니다.")
                 );
 
+        // 기존 좋아요 조회
         var existingLike = reviewLikeRepository
                 .findByReview_IdAndUser_Id(reviewId, userId);
 
@@ -401,6 +443,8 @@ public class ReviewService {
 
             // 기존 좋아요 취소
             reviewLikeRepository.delete(existingLike.get());
+
+            // 리뷰 엔티티의 좋아요 수 감소
             review.decreaseLikeCount();
 
             liked = false;
@@ -411,10 +455,11 @@ public class ReviewService {
             ReviewLike reviewLike = new ReviewLike(review, user);
             reviewLikeRepository.save(reviewLike);
 
+            // 리뷰 엔티티의 좋아요 수 증가
             review.increaseLikeCount();
 
-            // 리뷰 작성자에게 좋아요 알림 생성
-            notificationService.notifyLike(
+            // 리뷰 좋아요 이벤트 발행
+            eventPublisher.publishEvent(
                     new ReviewLikedEvent(
                             review.getId(),
                             review.getUser().getId(),
@@ -426,7 +471,6 @@ public class ReviewService {
             liked = true;
         }
 
-        // 좋아요 등록과 취소 모두 DTO 반환
         return new ReviewLikeDto(reviewId, userId, liked);
     }
 }
