@@ -7,10 +7,12 @@ import com.example.sb15deokhugamteam1.dto.response.CommentDto;
 import com.example.sb15deokhugamteam1.entity.Comment;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.User;
+import com.example.sb15deokhugamteam1.event.CommentCreatedEvent;
 import com.example.sb15deokhugamteam1.exception.comment.CommentNotEqualUserException;
 import com.example.sb15deokhugamteam1.exception.comment.CommentNotFoundException;
 import com.example.sb15deokhugamteam1.exception.comment.InvalidCursorException;
 import com.example.sb15deokhugamteam1.exception.comment.InvalidPageSizeException;
+import com.example.sb15deokhugamteam1.exception.review.ReviewNotFoundException;
 import com.example.sb15deokhugamteam1.exception.user.UserNotFoundException;
 import com.example.sb15deokhugamteam1.mapper.dto.CommentMapper;
 import com.example.sb15deokhugamteam1.repository.CommentRepository;
@@ -18,9 +20,9 @@ import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
 import java.time.Instant;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -33,16 +35,19 @@ public class CommentService {
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
     private final CommentMapper commentMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public CommentDto create(CommentCreateRequest request) {
         Review review = reviewRepository.findActiveByIdForUpdate(request.reviewId())
-                .orElseThrow(() -> reviewNotFound(request.reviewId()));
+                .orElseThrow(() -> new ReviewNotFoundException(request.reviewId()));
         User author = userRepository.findByIdAndDeletedAtIsNull(request.userId())
                 .orElseThrow(() -> new UserNotFoundException(request.userId()));
 
         Comment comment = commentRepository.saveAndFlush(new Comment(review, author, request.content()));
         review.increaseCommentCount();
+        eventPublisher.publishEvent(new CommentCreatedEvent(
+                review.getId(), review.getUser().getId(), author.getId(), author.getNickname()));
         return commentMapper.toDto(comment);
     }
 
@@ -63,7 +68,7 @@ public class CommentService {
         }
         UUID cursorId = parsePageCursor(cursor, after);
         if (!reviewRepository.existsByIdAndDeletedAtIsNull(reviewId)) {
-            throw reviewNotFound(reviewId);
+            throw new ReviewNotFoundException(reviewId);
         }
 
         // 2. JPQL의 커서 조건으로 시작점을 정하고, 생성 시각과 ID 순으로 최대 limit + 1건을 조회한다.
@@ -149,11 +154,6 @@ public class CommentService {
 
     private Review findReviewForUpdate(UUID reviewId) {
         return reviewRepository.findByIdForUpdate(reviewId)
-                .orElseThrow(() -> reviewNotFound(reviewId));
-    }
-
-    private NoSuchElementException reviewNotFound(UUID reviewId) {
-        // TODO: 리뷰 담당 파트에서 전용 예외를 제공하면 교체한다.
-        return new NoSuchElementException("Review not found: " + reviewId);
+                .orElseThrow(() -> new ReviewNotFoundException(reviewId));
     }
 }

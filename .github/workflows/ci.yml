@@ -17,8 +17,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # 실행 권한 설정
       - run: chmod +x gradlew
-      # TODO: Remove the exclusion to restore the 80% coverage gate.
-      - run: ./gradlew check jacocoTestReport -x jacocoTestCoverageVerification
+      - run: ./gradlew check jacocoTestReport
 
       - name: Upload JaCoCo coverage to Codecov
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
