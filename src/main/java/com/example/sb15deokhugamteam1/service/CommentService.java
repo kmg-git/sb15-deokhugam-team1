@@ -45,7 +45,10 @@ public class CommentService {
                 .orElseThrow(() -> new UserNotFoundException(request.userId()));
 
         Comment comment = commentRepository.saveAndFlush(new Comment(review, author, request.content()));
-        review.increaseCommentCount();
+        int updatedReviewRows = reviewRepository.increaseCommentCount(request.reviewId());
+        if (updatedReviewRows == 0) {
+            throw new ReviewNotFoundException(request.reviewId());
+        }
         eventPublisher.publishEvent(new CommentCreatedEvent(
                 review.getId(), review.getUser().getId(), author.getId(), author.getNickname()));
         return commentMapper.toDto(comment);
@@ -125,9 +128,8 @@ public class CommentService {
     public void softDelete(UUID commentId, UUID requesterId) {
         Comment comment = findActiveCommentForUpdate(commentId);
         verifyAuthor(comment, requesterId);
-        Review review = findReviewForUpdate(comment.getReview().getId());
         comment.softDelete();
-        review.decreaseCommentCount();
+        decreaseCommentCount(comment.getReview().getId());
     }
 
     @Transactional
@@ -136,7 +138,7 @@ public class CommentService {
                 .orElseThrow(() -> new CommentNotFoundException(commentId));
         verifyAuthor(comment, requesterId);
         if (!comment.isDeleted()) {
-            findReviewForUpdate(comment.getReview().getId()).decreaseCommentCount();
+            decreaseCommentCount(comment.getReview().getId());
         }
         commentRepository.delete(comment);
     }
@@ -152,8 +154,11 @@ public class CommentService {
         }
     }
 
-    private Review findReviewForUpdate(UUID reviewId) {
-        return reviewRepository.findByIdForUpdate(reviewId)
-                .orElseThrow(() -> new ReviewNotFoundException(reviewId));
+    private void decreaseCommentCount(UUID reviewId) {
+        int updatedReviewRows = reviewRepository.decreaseCommentCount(reviewId);
+        if (updatedReviewRows == 0) {
+            //변경 후 댓글 수를 비교하는게 아니라 변경된 레코드 수를 비교하는 것임
+            throw new ReviewNotFoundException(reviewId);
+        }
     }
 }
