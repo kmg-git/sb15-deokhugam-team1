@@ -1183,6 +1183,7 @@ class ReviewServiceTest {
     // 리뷰 좋아요
     // ===========================
 
+
     @Test
     void toggleLike_정상적으로_좋아요를_등록한다() {
         UUID reviewId = UUID.randomUUID();
@@ -1209,16 +1210,19 @@ class ReviewServiceTest {
         when(reviewLikeRepository.findByReview_IdAndUser_Id(reviewId, userId))
                 .thenReturn(Optional.empty());
 
+        when(reviewRepository.increaseLikeCount(reviewId))
+                .thenReturn(1);
+
         var result = reviewService.toggleLike(reviewId, userId);
 
         assertNotNull(result);
         assertTrue(result.liked());
-        assertEquals(1, review.getLikeCount());
 
         verify(reviewLikeRepository).save(any(ReviewLike.class));
         verify(reviewLikeRepository, never()).delete(any(ReviewLike.class));
 
         verify(reviewRepository).findByIdAndDeletedAtIsNullForUpdate(reviewId);
+        verify(reviewRepository).increaseLikeCount(reviewId);
 
         verify(eventPublisher).publishEvent(any(ReviewLikedEvent.class));
     }
@@ -1241,9 +1245,6 @@ class ReviewServiceTest {
                 5
         );
 
-        // 기존 좋아요 수 설정
-        review.increaseLikeCount();
-
         ReviewLike existingLike = new ReviewLike(review, user);
 
         when(reviewRepository.findByIdAndDeletedAtIsNullForUpdate(reviewId))
@@ -1255,21 +1256,23 @@ class ReviewServiceTest {
         when(reviewLikeRepository.findByReview_IdAndUser_Id(reviewId, userId))
                 .thenReturn(Optional.of(existingLike));
 
+        when(reviewRepository.decreaseLikeCount(reviewId))
+                .thenReturn(1);
+
         var result = reviewService.toggleLike(reviewId, userId);
 
         assertNotNull(result);
         assertFalse(result.liked());
-        assertEquals(0, review.getLikeCount());
 
         verify(reviewLikeRepository).delete(existingLike);
         verify(reviewLikeRepository, never()).save(any(ReviewLike.class));
 
         verify(reviewRepository).findByIdAndDeletedAtIsNullForUpdate(reviewId);
+        verify(reviewRepository).decreaseLikeCount(reviewId);
 
         verify(eventPublisher, never())
                 .publishEvent(any(ReviewLikedEvent.class));
     }
-
     @Test
     void toggleLike_존재하지_않는_리뷰면_예외가_발생한다() {
         UUID reviewId = UUID.randomUUID();

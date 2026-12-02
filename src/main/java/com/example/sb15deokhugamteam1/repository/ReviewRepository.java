@@ -1,7 +1,11 @@
 
 package com.example.sb15deokhugamteam1.repository;
 
+import java.util.Optional;
+import java.util.UUID;
+
 import com.example.sb15deokhugamteam1.entity.Review;
+
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,9 +15,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Optional;
-import java.util.UUID;
-
 public interface ReviewRepository extends JpaRepository<Review, UUID> {
 
     // 삭제되지 않은 리뷰만 중복 확인
@@ -22,14 +23,19 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             UUID userId
     );
 
-    // 댓글 서비스용 리뷰 잠금 조회
+    // 리뷰 잠금 조회
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select r from Review r where r.id = :id")
+    @Query("SELECT r FROM Review r WHERE r.id = :id")
     Optional<Review> findByIdForUpdate(@Param("id") UUID id);
 
-    // 댓글 서비스용: 삭제되지 않은 리뷰 잠금 조회
+    // 삭제되지 않은 리뷰 잠금 조회
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select r from Review r where r.id = :id and r.deletedAt is null")
+    @Query("""
+            SELECT r
+            FROM Review r
+            WHERE r.id = :id
+              AND r.deletedAt IS NULL
+            """)
     Optional<Review> findActiveByIdForUpdate(@Param("id") UUID id);
 
     // 삭제되지 않은 리뷰 단건 조회
@@ -59,4 +65,27 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     @Modifying
     @Query("DELETE FROM Review r WHERE r.user.id = :userId")
     void deleteAllByUserId(@Param("userId") UUID userId);
+
+    // DB에서 리뷰 좋아요 수 직접 증가
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE Review r
+            SET r.likeCount = r.likeCount + 1
+            WHERE r.id = :reviewId
+              AND r.deletedAt IS NULL
+            """)
+    int increaseLikeCount(@Param("reviewId") UUID reviewId);
+
+    // DB에서 리뷰 좋아요 수 직접 감소
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE Review r
+            SET r.likeCount = CASE
+                WHEN r.likeCount > 0 THEN r.likeCount - 1
+                ELSE 0
+            END
+            WHERE r.id = :reviewId
+              AND r.deletedAt IS NULL
+            """)
+    int decreaseLikeCount(@Param("reviewId") UUID reviewId);
 }

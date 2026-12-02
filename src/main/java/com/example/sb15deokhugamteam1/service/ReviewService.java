@@ -444,8 +444,12 @@ public class ReviewService {
             // 기존 좋아요 취소
             reviewLikeRepository.delete(existingLike.get());
 
-            // 리뷰 엔티티의 좋아요 수 감소
-            review.decreaseLikeCount();
+            // DB에서 리뷰 좋아요 수 직접 감소
+            int updatedCount = reviewRepository.decreaseLikeCount(reviewId);
+
+            if (updatedCount != 1) {
+                throw new ReviewNotFoundException(reviewId);
+            }
 
             liked = false;
 
@@ -455,8 +459,12 @@ public class ReviewService {
             ReviewLike reviewLike = new ReviewLike(review, user);
             reviewLikeRepository.save(reviewLike);
 
-            // 리뷰 엔티티의 좋아요 수 증가
-            review.increaseLikeCount();
+            // DB에서 리뷰 좋아요 수 직접 증가
+            int updatedCount = reviewRepository.increaseLikeCount(reviewId);
+
+            if (updatedCount != 1) {
+                throw new ReviewNotFoundException(reviewId);
+            }
 
             // 리뷰 좋아요 이벤트 발행
             eventPublisher.publishEvent(
