@@ -22,12 +22,12 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             UUID userId
     );
 
-    // 댓글 서비스 임시용
+    // 댓글 서비스용 리뷰 잠금 조회
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Review r where r.id = :id")
     Optional<Review> findByIdForUpdate(@Param("id") UUID id);
 
-    // 댓글 서비스 임시용: 삭제되지 않은 리뷰 잠금
+    // 댓글 서비스용: 삭제되지 않은 리뷰 잠금 조회
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Review r where r.id = :id and r.deletedAt is null")
     Optional<Review> findActiveByIdForUpdate(@Param("id") UUID id);
@@ -59,27 +59,4 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     @Modifying
     @Query("DELETE FROM Review r WHERE r.user.id = :userId")
     void deleteAllByUserId(@Param("userId") UUID userId);
-
-    // 좋아요 수 증가
-    @Modifying(flushAutomatically = true)
-    @Query("""
-            UPDATE Review r
-            SET r.likeCount = r.likeCount + 1
-            WHERE r.id = :reviewId
-              AND r.deletedAt IS NULL
-            """)
-    int increaseLikeCount(@Param("reviewId") UUID reviewId);
-
-    // 좋아요 수 감소
-    @Modifying(flushAutomatically = true)
-    @Query("""
-            UPDATE Review r
-            SET r.likeCount = CASE
-                WHEN r.likeCount > 0 THEN r.likeCount - 1
-                ELSE 0
-            END
-            WHERE r.id = :reviewId
-              AND r.deletedAt IS NULL
-            """)
-    int decreaseLikeCount(@Param("reviewId") UUID reviewId);
 }
