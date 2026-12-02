@@ -22,12 +22,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CommentService {
@@ -48,14 +50,19 @@ public class CommentService {
         review.increaseCommentCount();
         eventPublisher.publishEvent(new CommentCreatedEvent(
                 review.getId(), review.getUser().getId(), author.getId(), author.getNickname()));
-        return commentMapper.toDto(comment);
+        CommentDto response = commentMapper.toDto(comment);
+        log.info("댓글 생성 완료 commentId={}, reviewId={}, userId={}",
+                comment.getId(), request.reviewId(), request.userId());
+        return response;
     }
 
     @Transactional(readOnly = true)
     public CommentDto find(UUID commentId) {
         Comment comment = commentRepository.findByIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new CommentNotFoundException(commentId));
-        return commentMapper.toDto(comment);
+        CommentDto response = commentMapper.toDto(comment);
+        log.info("댓글 단건 조회 완료 commentId={}", commentId);
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -82,7 +89,7 @@ public class CommentService {
         Comment last = hasNext ? pageComments.get(pageComments.size() - 1) : null;
 
         // 4. 댓글을 DTO로 변환하고, 커서 위치와 관계없이 해당 리뷰의 삭제되지 않은 댓글 전체 수를 담는다.
-        return new CursorPageResponseCommentDto(
+        CursorPageResponseCommentDto response = new CursorPageResponseCommentDto(
                 pageComments.stream().map(commentMapper::toDto).toList(),
                 last == null ? null : last.getId().toString(),
                 last == null ? null : last.getCreatedAt(),
@@ -90,6 +97,9 @@ public class CommentService {
                 commentRepository.countByReview_IdAndDeletedAtIsNull(reviewId),
                 hasNext
         );
+        log.info("리뷰 댓글 목록 조회 완료 reviewId={}, resultCount={}, hasNext={}",
+                reviewId, pageComments.size(), hasNext);
+        return response;
     }
 
     private UUID parsePageCursor(String cursor, Instant after) {
@@ -118,7 +128,9 @@ public class CommentService {
         verifyAuthor(comment, requesterId);
         comment.updateContent(request.content());
         commentRepository.flush();
-        return commentMapper.toDto(comment);
+        CommentDto response = commentMapper.toDto(comment);
+        log.info("댓글 수정 완료 commentId={}, requesterId={}", commentId, requesterId);
+        return response;
     }
 
     @Transactional
@@ -128,6 +140,7 @@ public class CommentService {
         Review review = findReviewForUpdate(comment.getReview().getId());
         comment.softDelete();
         review.decreaseCommentCount();
+        log.info("댓글 논리 삭제 완료 commentId={}, requesterId={}", commentId, requesterId);
     }
 
     @Transactional
@@ -139,6 +152,7 @@ public class CommentService {
             findReviewForUpdate(comment.getReview().getId()).decreaseCommentCount();
         }
         commentRepository.delete(comment);
+        log.info("댓글 물리 삭제 완료 commentId={}, requesterId={}", commentId, requesterId);
     }
 
     private Comment findActiveCommentForUpdate(UUID commentId) {
