@@ -6,9 +6,9 @@ import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 public record ReviewLikedEvent(
-       @NotNull UUID reviewId,
-       @NotNull  UUID reviewAuthorId,
-       @NotNull   UUID likerId,
-       @NotBlank String likerNickname
+        @NotNull UUID reviewId,
+        @NotNull UUID reviewAuthorId,
+        @NotNull UUID likerId,
+        @NotBlank String likerNickname
 ) {
 }

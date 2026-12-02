@@ -10,9 +10,11 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import org.junit.jupiter.api.BeforeEach;
 
 // 리스너가 이벤트를 알맞은 서비스 메서드로 넘기는지, 본인에게는 알림을 만들지 않는지,
 // 알림 생성이 실패해도 예외를 밖으로 던지지 않는지 확인한다.
@@ -29,8 +31,14 @@ public class NotificationEventListenerTest {
     @Mock
     NotificationService notificationService;
 
-    @InjectMocks
     NotificationEventListener listener;
+
+    @BeforeEach
+    void setUp() {
+        // 이벤트 값 검사는 진짜 검사기를 쓴다(@NotNull이 실제로 동작하는지까지 확인하기 위해서)
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+        listener = new NotificationEventListener(notificationService, validator);
+    }
 
     // ───────── 좋아요 ─────────
 

@@ -15,66 +15,66 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(
-    name = "power_users",
-    uniqueConstraints = {
-        @UniqueConstraint(
-            name = "uq_power_users_period_date_user",
-            columnNames = {"period", "base_date", "user_id"}
-        )
-    }
+        name = "power_users",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uq_power_users_period_date_user",
+                        columnNames = {"period", "base_date", "user_id"}
+                )
+        }
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PowerUser extends BaseEntity{
+public class PowerUser extends BaseEntity {
 
-  @Column(name = "user_id", nullable = false)
-  private UUID userId;
+    @Column(name = "user_id", nullable = false)
+    private UUID userId;
 
-  @Column(name = "nickname", nullable = false)
-  private String nickname;
+    @Column(name = "nickname", nullable = false)
+    private String nickname;
 
-  @Enumerated(EnumType.STRING)
-  @Column(name = "period", nullable = false)
-  private Period period;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "period", nullable = false)
+    private Period period;
 
-  @Column(name = "base_date", nullable = false)
-  private LocalDate baseDate;
+    @Column(name = "base_date", nullable = false)
+    private LocalDate baseDate;
 
-  @Column(name = "rank", nullable = false)
-  private Long rank;
+    @Column(name = "rank", nullable = false)
+    private Long rank;
 
-  @Column(name = "score", nullable = false)
-  private Double score;
+    @Column(name = "score", nullable = false)
+    private Double score;
 
-  @Column(name = "review_score_sum", nullable = false)
-  private Double reviewScoreSum;
+    @Column(name = "review_score_sum", nullable = false)
+    private Double reviewScoreSum;
 
-  @Column(name = "like_count", nullable = false)
-  private Long likeCount;
+    @Column(name = "like_count", nullable = false)
+    private Long likeCount;
 
-  @Column(name = "comment_count", nullable = false)
-  private Long commentCount;
+    @Column(name = "comment_count", nullable = false)
+    private Long commentCount;
 
-  @Builder
-  public PowerUser(
-      UUID userId,
-      String nickname,
-      Period period,
-      LocalDate baseDate,
-      Long rank,
-      Double score,
-      Double reviewScoreSum,
-      Long likeCount,
-      Long commentCount
-  ) {
-    this.userId = userId;
-    this.nickname = nickname;
-    this.period = period;
-    this.baseDate = baseDate;
-    this.rank = rank;
-    this.score = score;
-    this.reviewScoreSum = reviewScoreSum;
-    this.likeCount = likeCount;
-    this.commentCount = commentCount;
-  }
+    @Builder
+    public PowerUser(
+            UUID userId,
+            String nickname,
+            Period period,
+            LocalDate baseDate,
+            Long rank,
+            Double score,
+            Double reviewScoreSum,
+            Long likeCount,
+            Long commentCount
+    ) {
+        this.userId = userId;
+        this.nickname = nickname;
+        this.period = period;
+        this.baseDate = baseDate;
+        this.rank = rank;
+        this.score = score;
+        this.reviewScoreSum = reviewScoreSum;
+        this.likeCount = likeCount;
+        this.commentCount = commentCount;
+    }
 }

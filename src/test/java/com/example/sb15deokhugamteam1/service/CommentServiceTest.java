@@ -20,9 +20,11 @@ import com.example.sb15deokhugamteam1.dto.response.CommentDto;
 import com.example.sb15deokhugamteam1.entity.Comment;
 import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.User;
+import com.example.sb15deokhugamteam1.event.CommentCreatedEvent;
 import com.example.sb15deokhugamteam1.exception.comment.CommentNotEqualUserException;
 import com.example.sb15deokhugamteam1.exception.comment.CommentNotFoundException;
 import com.example.sb15deokhugamteam1.exception.comment.InvalidCursorException;
+import com.example.sb15deokhugamteam1.exception.review.ReviewNotFoundException;
 import com.example.sb15deokhugamteam1.exception.user.UserNotFoundException;
 import com.example.sb15deokhugamteam1.mapper.dto.CommentMapper;
 import com.example.sb15deokhugamteam1.repository.CommentRepository;
@@ -30,13 +32,13 @@ import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
 import java.time.Instant;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -46,8 +48,9 @@ class CommentServiceTest {
     private final ReviewRepository reviewRepository = mock(ReviewRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final CommentMapper commentMapper = mock(CommentMapper.class);
+    private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final CommentService commentService = new CommentService(
-            commentRepository, reviewRepository, userRepository, commentMapper);
+            commentRepository, reviewRepository, userRepository, commentMapper, eventPublisher);
     private final UUID commentId = UUID.randomUUID();
     private final UUID authorId = UUID.randomUUID();
     private final String originalContent = "Original comment";
@@ -133,11 +136,11 @@ class CommentServiceTest {
         when(reviewRepository.existsByIdAndDeletedAtIsNull(reviewId)).thenReturn(false);
 
         // when
-        NoSuchElementException exception = assertThrows(NoSuchElementException.class,
+        ReviewNotFoundException exception = assertThrows(ReviewNotFoundException.class,
                 () -> commentService.findByReviewId(reviewId, Sort.Direction.DESC, null, null, 2));
 
         // then
-        assertEquals("Review not found: " + reviewId, exception.getMessage());
+        assertEquals(reviewId, exception.getDetails().get("reviewId"));
         verifyNoInteractions(commentRepository);
     }
 
@@ -167,11 +170,17 @@ class CommentServiceTest {
         UUID reviewId = UUID.randomUUID();
         CommentCreateRequest createRequest = new CommentCreateRequest(reviewId, authorId, originalContent);
         Review review = comment.getReview();
+        UUID reviewAuthorId = UUID.randomUUID();
+        User reviewAuthor = mock(User.class);
+        when(review.getId()).thenReturn(reviewId);
+        when(review.getUser()).thenReturn(reviewAuthor);
+        when(reviewAuthor.getId()).thenReturn(reviewAuthorId);
         when(reviewRepository.findActiveByIdForUpdate(reviewId)).thenReturn(Optional.of(review));
         CommentDto expected = new CommentDto(
                 commentId, reviewId, authorId, "reader", originalContent, null, null);
         when(commentMapper.toDto(comment)).thenReturn(expected);
         User author = comment.getUser();
+        when(author.getNickname()).thenReturn("reader");
         when(userRepository.findByIdAndDeletedAtIsNull(authorId)).thenReturn(Optional.of(author));
         when(commentRepository.saveAndFlush(any(Comment.class))).thenReturn(comment);
 
@@ -189,6 +198,7 @@ class CommentServiceTest {
                 () -> assertEquals(expected, result)
         );
         verify(review).increaseCommentCount();
+        verify(eventPublisher).publishEvent(new CommentCreatedEvent(reviewId, reviewAuthorId, authorId, "reader"));
     }
 
     @Test
@@ -200,12 +210,13 @@ class CommentServiceTest {
         when(reviewRepository.findActiveByIdForUpdate(reviewId)).thenReturn(Optional.empty());
 
         // when
-        NoSuchElementException exception = assertThrows(NoSuchElementException.class,
+        ReviewNotFoundException exception = assertThrows(ReviewNotFoundException.class,
                 () -> commentService.create(createRequest));
 
         // then
-        assertEquals("Review not found: " + reviewId, exception.getMessage());
+        assertEquals(reviewId, exception.getDetails().get("reviewId"));
         verify(commentRepository, never()).saveAndFlush(any(Comment.class));
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -225,6 +236,7 @@ class CommentServiceTest {
         // then
         assertEquals(HttpStatus.NOT_FOUND, exception.getErrorCode().getStatus());
         verify(commentRepository, never()).saveAndFlush(any(Comment.class));
+        verifyNoInteractions(eventPublisher);
     }
 
 
