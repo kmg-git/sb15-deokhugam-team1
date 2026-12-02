@@ -1,0 +1,5 @@
+# main의 application.yaml 위에 덮어쓰는 테스트 설정
+dashboard:
+  batch:
+    # 테스트 도중 집계가 자동으로 실행되지 않게 한다
+    catch-up-cron: "-"
