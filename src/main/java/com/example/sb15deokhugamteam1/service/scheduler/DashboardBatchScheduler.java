@@ -35,6 +35,7 @@ public class DashboardBatchScheduler {
     private final DashboardBatchLock batchLock;
     private final JobRepository jobRepository;
     private final DashboardSnapshotDateRepository snapshotDateRepository;
+    private final DashboardBatchMetrics metrics;
 
     @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Seoul")
     public void runDailyAggregation() {
@@ -50,6 +51,7 @@ public class DashboardBatchScheduler {
                         .filter(date -> !date.isBefore(today))
                         .isEmpty());
         if (missed) {
+            metrics.catchUpTriggered();
             runAggregation(today, false);
         }
     }
@@ -60,6 +62,7 @@ public class DashboardBatchScheduler {
 
     public void runAggregation(LocalDate baseDate, boolean forceRestart) {
         if (!batchLock.tryRun(() -> aggregatePeriods(baseDate, forceRestart))) {
+            metrics.lockSkipped();
             log.info("대시보드 집계 건너뜀 baseDate={}, reason=다른 서버에서 실행 중", baseDate);
         }
     }
@@ -85,20 +88,28 @@ public class DashboardBatchScheduler {
 
                 // Job이 실패해도 예외가 아니라 FAILED 상태로 돌아온다
                 if (execution.getStatus() != BatchStatus.COMPLETED) {
+                    metrics.recordAggregation(period, DashboardBatchMetrics.FAILED,
+                            System.currentTimeMillis() - startMillis);
                     log.error("대시보드 집계 실패 period={}, baseDate={}, status={}, exit={}",
                             period, baseDate, execution.getStatus(),
                             execution.getExitStatus().getExitDescription());
                     continue;
                 }
 
+                metrics.recordAggregation(period, DashboardBatchMetrics.SUCCESS,
+                        System.currentTimeMillis() - startMillis);
                 log.info("대시보드 집계 완료 period={}, baseDate={}, elapsed={}ms",
                         period, baseDate, System.currentTimeMillis() - startMillis);
             } catch (JobInstanceAlreadyCompleteException
                      | JobExecutionAlreadyRunningException e) {
                 // 이미 끝났거나 실행 중으로 기록된 기준일
+                metrics.recordAggregation(period, DashboardBatchMetrics.SKIPPED,
+                        System.currentTimeMillis() - startMillis);
                 log.info("대시보드 집계 건너뜀 period={}, baseDate={}, reason={}",
                         period, baseDate, e.getMessage());
             } catch (Exception e) {
+                metrics.recordAggregation(period, DashboardBatchMetrics.FAILED,
+                        System.currentTimeMillis() - startMillis);
                 log.error("대시보드 집계 실패 period={}, baseDate={}", period, baseDate, e);
             }
         }
