@@ -29,8 +29,11 @@ import com.example.sb15deokhugamteam1.repository.ReviewLikeRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewQueryRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
+import com.example.sb15deokhugamteam1.exception.review.InvalidReviewInputException;
 
-import jakarta.persistence.EntityNotFoundException;
+
+import com.example.sb15deokhugamteam1.exception.book.BookNotFoundException;
+import com.example.sb15deokhugamteam1.exception.user.UserNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -145,7 +148,7 @@ class ReviewServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                EntityNotFoundException.class,
+                BookNotFoundException.class,
                 () -> reviewService.create(userId, request)
         );
 
@@ -164,7 +167,7 @@ class ReviewServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                EntityNotFoundException.class,
+                UserNotFoundException.class,
                 () -> reviewService.create(userId, request)
         );
 
@@ -178,6 +181,8 @@ class ReviewServiceTest {
         UUID userId = UUID.randomUUID();
 
         User user = createUser();
+        ReflectionTestUtils.setField(user, "id", userId);
+
         user.softDelete();
 
         ReviewCreateRequest request = mock(ReviewCreateRequest.class);
@@ -186,7 +191,7 @@ class ReviewServiceTest {
                 .thenReturn(Optional.of(user));
 
         assertThrows(
-                EntityNotFoundException.class,
+                UserNotFoundException.class,
                 () -> reviewService.create(userId, request)
         );
 
@@ -524,7 +529,7 @@ class ReviewServiceTest {
                 .thenReturn(Optional.of(review));
 
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidReviewInputException.class,
                 () -> reviewService.update(reviewId, userId, request)
         );
 
@@ -1309,7 +1314,7 @@ class ReviewServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                EntityNotFoundException.class,
+                UserNotFoundException.class,
                 () -> reviewService.toggleLike(reviewId, userId)
         );
 

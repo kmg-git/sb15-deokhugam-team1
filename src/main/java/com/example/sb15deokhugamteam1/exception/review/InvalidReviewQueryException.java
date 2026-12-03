@@ -1,11 +1,8 @@
-
 package com.example.sb15deokhugamteam1.exception.review;
-
-import com.example.sb15deokhugamteam1.exception.BaseException;
 
 import java.util.Map;
 
-public class InvalidReviewQueryException extends BaseException {
+public class InvalidReviewQueryException extends ReviewException {
 
     public InvalidReviewQueryException(String reason) {
         super(
