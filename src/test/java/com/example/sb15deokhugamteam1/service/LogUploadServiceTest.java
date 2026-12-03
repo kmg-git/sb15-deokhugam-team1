@@ -59,7 +59,7 @@ public class LogUploadServiceTest {
 
         boolean uploaded = serviceWith(S3_ENABLED).uploadLogOf(DATE);
 
-        assertThat(uploaded) .isTrue();
+        assertThat(uploaded).isTrue();
         ArgumentCaptor<byte[]> bytes = ArgumentCaptor.forClass(byte[].class);
         then(imageStorage).should().upload(eq(EXPECTED_KEY), bytes.capture(), eq(EXPECTED_CONTENT_TYPE));
         assertThat(bytes.getValue()).isEqualTo(content);
@@ -81,7 +81,7 @@ public class LogUploadServiceTest {
     }
 
     @Test
-    @DisplayName("그 날짜의 로그 파일이 없으면올리지 않고 false를 돌려준다.")
+    @DisplayName("그 날짜의 로그 파일이 없으면 올리지 않고 false를 돌려준다.")
     void doesNothingWhenLogFileIsMissing() {
 
         // 개발 환경처럼 파일 로그가 없거나, 서버가 그날 꺼져 있던 경우

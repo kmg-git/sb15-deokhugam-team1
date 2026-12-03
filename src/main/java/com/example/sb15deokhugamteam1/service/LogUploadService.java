@@ -33,7 +33,7 @@ public class LogUploadService {
 
     // S3 키는 logs/ 아래에 둔다. 버킷에서 공개하는 경로는 books/뿐이라 로그는 공개되지 않는다
     static final String KEY_PREFIX = "logs/";
-    static final String CONTENT_TYPE = "text/plain; charset=UFT-8";
+    static final String CONTENT_TYPE = "text/plain; charset=UTF-8";
 
     private final ImageStorage imageStorage;
     private final StorageProperties storageProperties;
