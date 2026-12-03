@@ -61,7 +61,7 @@ public class CommentService {
         Comment comment = commentRepository.findByIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new CommentNotFoundException(commentId));
         CommentDto response = commentMapper.toDto(comment);
-        log.info("댓글 단건 조회 완료 commentId={}", commentId);
+        log.debug("댓글 단건 조회 완료 commentId={}", commentId);
         return response;
     }
 
@@ -97,7 +97,7 @@ public class CommentService {
                 commentRepository.countByReview_IdAndDeletedAtIsNull(reviewId),
                 hasNext
         );
-        log.info("리뷰 댓글 목록 조회 완료 reviewId={}, resultCount={}, hasNext={}",
+        log.debug("리뷰 댓글 목록 조회 완료 reviewId={}, resultCount={}, hasNext={}",
                 reviewId, pageComments.size(), hasNext);
         return response;
     }
