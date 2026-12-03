@@ -57,7 +57,7 @@ public class LogUploadServiceTest {
         byte[] content = "2026-11-19 00:00:01.000 INFO  [-] [-] c.e.Test - 한글 로그\n".getBytes(StandardCharsets.UTF_8);
         Files.write(logDir.resolve(LOG_FILE_NAME), content);
 
-        boolean uploaded = serviceWith(S3_ENABLED).uploadLogof(DATE);
+        boolean uploaded = serviceWith(S3_ENABLED).uploadLogOf(DATE);
 
         assertThat(uploaded) .isTrue();
         ArgumentCaptor<byte[]> bytes = ArgumentCaptor.forClass(byte[].class);

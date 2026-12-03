@@ -19,9 +19,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.scheduling.annotation.Scheduled;
 
+// 스케줄러가 "어제" 날짜로 업로드를 요청하는지, 실패해도 예외를 던지지 않는지, 실행 시각 설정이 의도와 같은지 확인한다.
+// 실제로 새벽 1시까지 기다리지 않도록 시계(Clock)를 고정해서 쓰고, 실행 시각은 설정(@Scheduled)을 읽어서 확인한다.
 @ExtendWith(MockitoExtension.class)
 public class LogUploadSchedulerTest {
 
+    // 2026-11-20 01:00(서울)에 실행되는 상황. 이때 "어제"는 2026-11-19이다
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-19T16:00:00Z"),
             ZoneId.of("Asia/Seoul"));
     private static final LocalDate YESTERDAY = LocalDate.of(2026, 11, 19);
@@ -33,7 +36,7 @@ public class LogUploadSchedulerTest {
 
     @BeforeEach
     void setUp() {
-        scheduler = new LoguploadScheduler(logUploadService, CLOCK);
+        scheduler = new LogUploadScheduler(logUploadService, CLOCK);
     }
 
     @Test
@@ -56,8 +59,8 @@ public class LogUploadSchedulerTest {
     @Test
     @DisplayName("매일 새벽 1시에, 서버 기본 시간대(로그 파일이 넘어가는 시간대와 같은 기준)로 실행되도록 설정돼 있다.")
     void runsEveryDayAtOneAmInServerTimeZone() throws NoSuchMethodException {
-        scheduled scheduled =
-                LogUploadScheuler.class.getMethod("uploadYesterdayLog").getAnnotation(scheduled.class);
+        Scheduled scheduled =
+                LogUploadScheduler.class.getMethod("uploadYesterdayLog").getAnnotation(Scheduled.class);
 
         // 크론 형식: 초 분 시 일 월 요일 → 매일 01시 00분 00초
         assertThat(scheduled.cron()).isEqualTo("0 0 1 * * *");
