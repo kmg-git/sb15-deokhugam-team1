@@ -14,7 +14,7 @@ CREATE TABLE users (
 -- =========================== 도서 ===========================
 CREATE TABLE books (
     id              uuid PRIMARY KEY,
-    title           varchar NOT NULL,
+    title           varchar COLLATE "C" NOT NULL,
     author          varchar NOT NULL,
     description     text NOT NULL,
     publisher       varchar NOT NULL,
