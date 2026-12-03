@@ -29,13 +29,17 @@ import com.example.sb15deokhugamteam1.repository.ReviewLikeRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewQueryRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
+import com.example.sb15deokhugamteam1.exception.review.InvalidReviewInputException;
 
-import jakarta.persistence.EntityNotFoundException;
+
+import com.example.sb15deokhugamteam1.exception.book.BookNotFoundException;
+import com.example.sb15deokhugamteam1.exception.user.UserNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -47,7 +51,6 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ReviewServiceTest {
-
     @Mock
     private ReviewRepository reviewRepository;
 
@@ -64,13 +67,13 @@ class ReviewServiceTest {
     private ReviewLikeRepository reviewLikeRepository;
 
     @Mock
-    private NotificationService notificationService;
-
-    @Mock
-    private ReviewCleanupRepository reviewCleanupRepository;
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private ReviewService reviewService;
+
+    @Mock
+    private ReviewCleanupRepository reviewCleanupRepository;
 
     /*
      * DDL 기준 테스트 데이터
@@ -145,7 +148,7 @@ class ReviewServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                EntityNotFoundException.class,
+                BookNotFoundException.class,
                 () -> reviewService.create(userId, request)
         );
 
@@ -164,7 +167,7 @@ class ReviewServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                EntityNotFoundException.class,
+                UserNotFoundException.class,
                 () -> reviewService.create(userId, request)
         );
 
@@ -178,6 +181,8 @@ class ReviewServiceTest {
         UUID userId = UUID.randomUUID();
 
         User user = createUser();
+        ReflectionTestUtils.setField(user, "id", userId);
+
         user.softDelete();
 
         ReviewCreateRequest request = mock(ReviewCreateRequest.class);
@@ -186,7 +191,7 @@ class ReviewServiceTest {
                 .thenReturn(Optional.of(user));
 
         assertThrows(
-                EntityNotFoundException.class,
+                UserNotFoundException.class,
                 () -> reviewService.create(userId, request)
         );
 
@@ -524,7 +529,7 @@ class ReviewServiceTest {
                 .thenReturn(Optional.of(review));
 
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidReviewInputException.class,
                 () -> reviewService.update(reviewId, userId, request)
         );
 
@@ -1183,6 +1188,7 @@ class ReviewServiceTest {
     // 리뷰 좋아요
     // ===========================
 
+
     @Test
     void toggleLike_정상적으로_좋아요를_등록한다() {
         UUID reviewId = UUID.randomUUID();
@@ -1193,7 +1199,12 @@ class ReviewServiceTest {
 
         ReflectionTestUtils.setField(user, "id", userId);
 
-        Review review = new Review(book, user, "좋은 리뷰입니다.", 5);
+        Review review = new Review(
+                book,
+                user,
+                "좋은 리뷰입니다.",
+                5
+        );
 
         when(reviewRepository.findByIdAndDeletedAtIsNullForUpdate(reviewId))
                 .thenReturn(Optional.of(review));
@@ -1204,16 +1215,23 @@ class ReviewServiceTest {
         when(reviewLikeRepository.findByReview_IdAndUser_Id(reviewId, userId))
                 .thenReturn(Optional.empty());
 
+        when(reviewRepository.increaseLikeCount(reviewId))
+                .thenReturn(1);
+
         var result = reviewService.toggleLike(reviewId, userId);
 
         assertNotNull(result);
-        assertEquals(1, review.getLikeCount());
+        assertTrue(result.liked());
 
         verify(reviewLikeRepository).save(any(ReviewLike.class));
         verify(reviewLikeRepository, never()).delete(any(ReviewLike.class));
-        verify(notificationService).notifyLike(any(ReviewLikedEvent.class));
 
+        verify(reviewRepository).findByIdAndDeletedAtIsNullForUpdate(reviewId);
+        verify(reviewRepository).increaseLikeCount(reviewId);
+
+        verify(eventPublisher).publishEvent(any(ReviewLikedEvent.class));
     }
+
 
     @Test
     void toggleLike_이미_좋아요한_경우_취소한다() {
@@ -1225,8 +1243,12 @@ class ReviewServiceTest {
 
         ReflectionTestUtils.setField(user, "id", userId);
 
-        Review review = new Review(book, user, "좋은 리뷰입니다.", 5);
-        review.increaseLikeCount();
+        Review review = new Review(
+                book,
+                user,
+                "좋은 리뷰입니다.",
+                5
+        );
 
         ReviewLike existingLike = new ReviewLike(review, user);
 
@@ -1239,18 +1261,23 @@ class ReviewServiceTest {
         when(reviewLikeRepository.findByReview_IdAndUser_Id(reviewId, userId))
                 .thenReturn(Optional.of(existingLike));
 
+        when(reviewRepository.decreaseLikeCount(reviewId))
+                .thenReturn(1);
+
         var result = reviewService.toggleLike(reviewId, userId);
 
         assertNotNull(result);
-        assertEquals(0, review.getLikeCount());
+        assertFalse(result.liked());
 
         verify(reviewLikeRepository).delete(existingLike);
         verify(reviewLikeRepository, never()).save(any(ReviewLike.class));
-        verify(notificationService, never())
-                .notifyLike(any(ReviewLikedEvent.class));
 
+        verify(reviewRepository).findByIdAndDeletedAtIsNullForUpdate(reviewId);
+        verify(reviewRepository).decreaseLikeCount(reviewId);
+
+        verify(eventPublisher, never())
+                .publishEvent(any(ReviewLikedEvent.class));
     }
-
     @Test
     void toggleLike_존재하지_않는_리뷰면_예외가_발생한다() {
         UUID reviewId = UUID.randomUUID();
@@ -1287,7 +1314,7 @@ class ReviewServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(
-                EntityNotFoundException.class,
+                UserNotFoundException.class,
                 () -> reviewService.toggleLike(reviewId, userId)
         );
 
