@@ -15,9 +15,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Optional;
-import java.util.UUID;
-
 public interface ReviewRepository extends JpaRepository<Review, UUID> {
 
     // 삭제되지 않은 리뷰만 중복 확인
@@ -64,10 +61,6 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             @Param("reviewId") UUID reviewId
     );
 
-    // 사용자 물리 삭제 시 리뷰 삭제
-    @Modifying
-    @Query("DELETE FROM Review r WHERE r.user.id = :userId")
-    void deleteAllByUserId(@Param("userId") UUID userId);
 
     // DB에서 리뷰 좋아요 수 직접 증가
     @Modifying(flushAutomatically = true)
@@ -112,14 +105,63 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             """)
     int decreaseCommentCount(@Param("reviewId") UUID reviewId);
 
-    @Modifying(flushAutomatically = true)
-    @Query("""
-            UPDATE Review r
-            SET r.commentCount = CASE
-                WHEN r.commentCount >= :count THEN r.commentCount - :count
-                ELSE 0
-            END
-            WHERE r.id = :reviewId
-            """)
-    void decreaseCommentCountBy(@Param("reviewId") UUID reviewId, @Param("count") int count);
+    // 사용자 물리 삭제 전 리뷰 관련 통계 정리
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+        WITH review_stats AS (
+            SELECT
+                book_id,
+                COUNT(*)::integer AS review_count,
+                SUM(rating)::bigint AS rating_sum
+            FROM reviews
+            WHERE user_id = :userId
+              AND deleted_at IS NULL
+            GROUP BY book_id
+        ),
+        updated_books AS (
+            UPDATE books b
+            SET
+                review_count = GREATEST(
+                    b.review_count - rs.review_count, 0
+                ),
+                rating_sum = GREATEST(
+                    b.rating_sum - rs.rating_sum, 0
+                ),
+                rating = CASE
+                    WHEN GREATEST(
+                        b.review_count - rs.review_count, 0
+                    ) = 0
+                        THEN 0.0
+                    ELSE
+                        GREATEST(
+                            b.rating_sum - rs.rating_sum, 0
+                        )::double precision
+                        / GREATEST(
+                            b.review_count - rs.review_count, 0
+                        )
+                END
+            FROM review_stats rs
+            WHERE b.id = rs.book_id
+            RETURNING b.id
+        ),
+        like_stats AS (
+            SELECT
+                rl.review_id,
+                COUNT(*)::bigint AS like_count
+            FROM review_likes rl
+            JOIN reviews r ON r.id = rl.review_id
+            WHERE rl.user_id = :userId
+              AND r.user_id <> :userId
+            GROUP BY rl.review_id
+        )
+        UPDATE reviews r
+        SET like_count = GREATEST(
+            r.like_count::bigint - ls.like_count, 0
+        )::integer
+        FROM like_stats ls
+        WHERE r.id = ls.review_id
+        """, nativeQuery = true)
+    int cleanupUserData(@Param("userId") UUID userId);
+
+
 }
