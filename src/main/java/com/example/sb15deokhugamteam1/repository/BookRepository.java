@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -54,4 +55,47 @@ public interface BookRepository extends JpaRepository<Book, UUID>, BookQueryRepo
                and b.reviewCount > 0
             """)
     int changeReviewRating(@Param("bookId") UUID bookId, @Param("diff") int diff);
+
+    // ── 사용자 물리 삭제 시: 사용자의 리뷰는 DB의 ON DELETE CASCADE로 지워져 위 메서드를 거치지 않는다.
+    //    그래서 사용자를 지우기 "전에", 같은 트랜잭션에서 아래 메서드로 도서 통계를 먼저 줄여야 한다.
+    //    (지운 뒤에는 어떤 책에서 몇 개, 몇 점이 빠졌는지 알 수 없다)
+    //    논리 삭제된 리뷰는 삭제할 때 이미 통계에서 뺐으므로 다시 빼지 않는다.
+    //    반환값은 갱신된 도서 수.
+
+    /** 사용자 한 명 물리 삭제 직전 (UserService.hardDelete) */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            update books b
+               set review_count = greatest(b.review_count - r.cnt, 0),
+                   rating_sum   = greatest(b.rating_sum - r.total, 0),
+                   rating       = case when b.review_count - r.cnt <= 0 then 0
+                                       else cast(b.rating_sum - r.total as double precision)
+                                            / (b.review_count - r.cnt) end
+              from (select book_id, count(*) as cnt, sum(rating) as total
+                      from reviews
+                     where user_id = :userId
+                       and deleted_at is null
+                     group by book_id) r
+             where b.id = r.book_id
+            """, nativeQuery = true)
+    int decreaseReviewsOfUser(@Param("userId") UUID userId);
+
+    /** 논리 삭제 후 기한이 지난 사용자 일괄 물리 삭제 직전 (UserService.hardDeleteExpired). 기준 시각은 삭제 쿼리와 같은 값을 넘긴다 */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            update books b
+               set review_count = greatest(b.review_count - r.cnt, 0),
+                   rating_sum   = greatest(b.rating_sum - r.total, 0),
+                   rating       = case when b.review_count - r.cnt <= 0 then 0
+                                       else cast(b.rating_sum - r.total as double precision)
+                                            / (b.review_count - r.cnt) end
+              from (select rv.book_id, count(*) as cnt, sum(rv.rating) as total
+                      from reviews rv
+                      join users u on u.id = rv.user_id
+                     where u.deleted_at < :threshold
+                       and rv.deleted_at is null
+                     group by rv.book_id) r
+             where b.id = r.book_id
+            """, nativeQuery = true)
+    int decreaseReviewsOfUsersDeletedBefore(@Param("threshold") Instant threshold);
 }
