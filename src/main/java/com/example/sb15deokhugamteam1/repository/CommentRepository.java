@@ -43,6 +43,22 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
 
     long countByReview_IdAndDeletedAtIsNull(UUID reviewId);
 
+    @Query(value = """
+            WITH deleted_comments AS (
+                DELETE FROM comments
+                WHERE user_id = :userId
+                RETURNING review_id, deleted_at
+            )
+            SELECT review_id AS "reviewId", deleted_at IS NULL AS active
+            FROM deleted_comments
+            """, nativeQuery = true)
+    List<DeletedComment> deleteByUserIdReturningComments(@Param("userId") UUID userId);
+
+    interface DeletedComment {
+        UUID getReviewId();
+        boolean getActive();
+    }
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Comment c where c.id = :id and c.deletedAt is null")
     Optional<Comment> findActiveByIdForUpdate(@Param("id") UUID id);
