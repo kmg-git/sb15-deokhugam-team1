@@ -224,11 +224,6 @@ public class ReviewService {
         }
     }
 
-    // 사용자 물리 삭제 전 리뷰 관련 통계 정리
-    @Transactional
-    public void hardDeleteByUserId(UUID userId) {
-        reviewRepository.cleanupUserData(userId);
-    }
 
     // 리뷰 물리 삭제
     @Transactional
