@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -25,6 +26,8 @@ import java.util.UUID;
 public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ReviewService reviewService;
+    private final CommentService commentService;
 
     @Transactional
     public UserDto register(UserRegisterRequest userRegisterRequest) {
@@ -94,6 +97,7 @@ public class UserService {
         user.softDelete();
     }
 
+    /** 얘가 수동으로 API를 통해 유저를 물리 삭제할 때 쓰는 방식. **/
     @Transactional
     public void hardDelete(UUID userId, UUID requestUserId) {
         // 본인만 삭제할 수 있다.
@@ -101,16 +105,33 @@ public class UserService {
             throw new UserForbiddenException(userId);
         }
 
-        // 논리 삭제된 유저를 찾아야 하므로
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException(userId));
+        // 논리 삭제 여부와 상관없이 있는 유저인지 확인한다.
+        if (!userRepository.existsById(userId)) {
+            throw new UserNotFoundException(userId);
+        }
 
-        userRepository.delete(user);
+        removeUsers(List.of(userId));
     }
 
-    // 논리 삭제 후 1일이 지난 유저를 물리 삭제한다.
+    /** 논리 삭제 후 1일이 지난 유저를 물리 삭제한다. **/
     @Transactional
     public void hardDeleteExpired() {
-        userRepository.deleteByDeletedAtBefore(Instant.now().minus(1, ChronoUnit.DAYS));
+        // 물리 삭제 대상 판별
+        List<UUID> ids = userRepository.findIdsByDeletedAtBefore(Instant.now()
+                .minus(1, ChronoUnit.DAYS));
+
+        // 물리 삭제 대상 0명(빈 상태)일 때, 그냥 종료
+        if (ids.isEmpty()) return;
+
+        removeUsers(ids);
+    }
+
+    // 유저를 지우기 전에 통계를 맞추고, 마지막에 유저를 한 번에 지운다.
+    private void removeUsers(List<UUID> ids) {
+        ids.forEach(id -> {
+            commentService.hardDeleteByUserId(id);
+            reviewService.cleanupByUserId(id);
+        });
+        userRepository.deleteAllByIdInBatch(ids);
     }
 }
