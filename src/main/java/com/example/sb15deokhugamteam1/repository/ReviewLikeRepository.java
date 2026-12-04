@@ -16,7 +16,7 @@ import java.util.UUID;
 public interface ReviewLikeRepository extends JpaRepository<ReviewLike, UUID> {
 
 
-    List<ReviewLike> findAllByUser_Id(UUID userId);
+
 
     // 특정 사용자가 특정 리뷰에 좋아요를 눌렀는지 조회
     Optional<ReviewLike> findByReview_IdAndUser_Id(
