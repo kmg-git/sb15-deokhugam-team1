@@ -66,7 +66,7 @@ class CommentRepositoryTest {
     }
 
     @Test
-    void 회원_댓글을_일괄_삭제하고_리뷰_ID와_활성_여부를_반환한다() {
+    void 회원_댓글을_일괄_삭제하고_활성_댓글만_리뷰별로_차감한다() {
         // given
         User otherAuthor = otherReview.getUser();
         Comment active = commentRepository.save(new Comment(otherReview, author, "Active"));
@@ -81,15 +81,10 @@ class CommentRepositoryTest {
         flushAndClear();
 
         // when
-        var deletedComments = commentRepository.deleteByUserIdReturningComments(author.getId());
-        reviewRepository.decreaseCommentCountBy(otherReview.getId(), 2);
+        commentRepository.deleteByUserIdAndDecreaseReviewCommentCounts(author.getId());
         flushAndClear();
 
         // then
-        assertThat(deletedComments).extracting(CommentRepository.DeletedComment::getReviewId)
-                .containsExactly(otherReview.getId(), otherReview.getId(), otherReview.getId());
-        assertThat(deletedComments).extracting(CommentRepository.DeletedComment::getActive)
-                .containsExactlyInAnyOrder(true, true, false);
         assertThat(commentRepository.findAllById(List.of(
                 active.getId(), anotherActive.getId(), deleted.getId(), retained.getId())))
                 .extracting(Comment::getId)

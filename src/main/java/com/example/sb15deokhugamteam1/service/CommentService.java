@@ -20,9 +20,7 @@ import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -160,22 +158,7 @@ public class CommentService {
         log.info("댓글 물리 삭제 완료 commentId={}, requesterId={}", commentId, requesterId);
     }
 
-    /**
-     * 트랜잭션 안에서 호출해야 함, FOR UPDATE 락 거는 것 추천
-     * 유저를 삭제하기 전에 호출
-     * 유저의 댓글을 모두 물리삭제하고, deletedAt이 null인 수만큼 리뷰의 commentCount 감소
-     */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void hardDeleteByUserId(UUID userId) {
-        Map<UUID, Integer> countsByReviewId = commentRepository.deleteByUserIdReturningComments(userId)
-                .stream()
-                .filter(CommentRepository.DeletedComment::getActive)
-                .collect(Collectors.groupingBy(
-                        CommentRepository.DeletedComment::getReviewId,
-                        Collectors.summingInt(comment -> 1)));
 
-        countsByReviewId.forEach(reviewRepository::decreaseCommentCountBy);
-    }
 
     private Comment findActiveCommentForUpdate(UUID commentId) {
         return commentRepository.findActiveByIdForUpdate(commentId)

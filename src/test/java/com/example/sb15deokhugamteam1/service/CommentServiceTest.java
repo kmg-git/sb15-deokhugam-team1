@@ -426,27 +426,5 @@ class CommentServiceTest {
         verify(commentRepository).delete(comment);
     }
 
-    @Test
-    void 회원_댓글_물리_삭제는_활성_댓글만_리뷰별로_차감한다() {
-        // given
-        UUID firstReviewId = UUID.randomUUID();
-        UUID secondReviewId = UUID.randomUUID();
-        var firstActive = mock(CommentRepository.DeletedComment.class);
-        when(firstActive.getActive()).thenReturn(true);
-        when(firstActive.getReviewId()).thenReturn(firstReviewId);
-        var secondActive = mock(CommentRepository.DeletedComment.class);
-        when(secondActive.getActive()).thenReturn(true);
-        when(secondActive.getReviewId()).thenReturn(secondReviewId);
-        var alreadyDeleted = mock(CommentRepository.DeletedComment.class);
-        when(commentRepository.deleteByUserIdReturningComments(authorId))
-                .thenReturn(List.of(firstActive, firstActive, alreadyDeleted, secondActive));
 
-        // when
-        commentService.hardDeleteByUserId(authorId);
-
-        // then
-        verify(reviewRepository).decreaseCommentCountBy(firstReviewId, 2);
-        verify(reviewRepository).decreaseCommentCountBy(secondReviewId, 1);
-        verify(alreadyDeleted, never()).getReviewId();
-    }
 }
