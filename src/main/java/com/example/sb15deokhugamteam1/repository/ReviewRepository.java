@@ -15,6 +15,9 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Optional;
+import java.util.UUID;
+
 public interface ReviewRepository extends JpaRepository<Review, UUID> {
 
     // 삭제되지 않은 리뷰만 중복 확인
@@ -88,4 +91,24 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
               AND r.deletedAt IS NULL
             """)
     int decreaseLikeCount(@Param("reviewId") UUID reviewId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE Review r
+            SET r.commentCount = r.commentCount + 1
+            WHERE r.id = :reviewId
+              AND r.deletedAt IS NULL
+            """)
+    int increaseCommentCount(@Param("reviewId") UUID reviewId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE Review r
+            SET r.commentCount = CASE
+                WHEN r.commentCount > 0 THEN r.commentCount - 1
+                ELSE 0
+            END
+            WHERE r.id = :reviewId
+            """)
+    int decreaseCommentCount(@Param("reviewId") UUID reviewId);
 }
