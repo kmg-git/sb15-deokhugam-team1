@@ -1,6 +1,7 @@
 
 package com.example.sb15deokhugamteam1.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +20,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ReviewRepository extends JpaRepository<Review, UUID> {
+
+    List<Review> findAllByUser_Id(UUID userId);
 
     // 삭제되지 않은 리뷰만 중복 확인
     boolean existsByBook_IdAndUser_IdAndDeletedAtIsNull(
