@@ -163,17 +163,5 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             """)
     int decreaseCommentCount(@Param("reviewId") UUID reviewId);
 
-    @Modifying(flushAutomatically = true)
-    @Query("""
-            UPDATE Review r
-            SET r.commentCount = CASE
-                WHEN r.commentCount >= :count THEN r.commentCount - :count
-                ELSE 0
-            END
-            WHERE r.id = :reviewId
-            """)
-    void decreaseCommentCountBy(
-            @Param("reviewId") UUID reviewId,
-            @Param("count") int count
-    );
+
 }
