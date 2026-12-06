@@ -10,6 +10,8 @@ import com.example.sb15deokhugamteam1.exception.user.LoginFailedException;
 import com.example.sb15deokhugamteam1.exception.user.UserForbiddenException;
 import com.example.sb15deokhugamteam1.exception.user.UserNotFoundException;
 import com.example.sb15deokhugamteam1.mapper.dto.UserMapper;
+import com.example.sb15deokhugamteam1.repository.CommentRepository;
+import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,9 +27,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class UserService {
     private final UserRepository userRepository;
+    private final ReviewRepository reviewRepository;
+    private final CommentRepository commentRepository;
     private final PasswordEncoder passwordEncoder;
-    private final ReviewService reviewService;
-    private final CommentService commentService;
 
     @Transactional
     public UserDto register(UserRegisterRequest userRegisterRequest) {
@@ -129,8 +131,8 @@ public class UserService {
     // 유저를 지우기 전에 통계를 맞추고, 마지막에 유저를 한 번에 지운다.
     private void removeUsers(List<UUID> ids) {
         ids.forEach(id -> {
-            commentService.hardDeleteByUserId(id);
-            reviewService.cleanupByUserId(id);
+            commentRepository.deleteByUserIdReturningComments(id);
+            reviewRepository.cleanupByUserId(id);
         });
         userRepository.deleteAllByIdInBatch(ids);
     }

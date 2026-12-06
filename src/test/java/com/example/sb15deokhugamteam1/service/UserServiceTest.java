@@ -9,6 +9,8 @@ import com.example.sb15deokhugamteam1.exception.user.DuplicateUserEmailException
 import com.example.sb15deokhugamteam1.exception.user.LoginFailedException;
 import com.example.sb15deokhugamteam1.exception.user.UserForbiddenException;
 import com.example.sb15deokhugamteam1.exception.user.UserNotFoundException;
+import com.example.sb15deokhugamteam1.repository.CommentRepository;
+import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,10 +46,10 @@ public class UserServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private ReviewService reviewService;
+    private ReviewRepository reviewRepository;
 
     @Mock
-    private CommentService commentService;
+    private CommentRepository commentRepository;
 
     @InjectMocks
     private UserService userService;
@@ -231,9 +233,9 @@ public class UserServiceTest {
         userService.hardDelete(userId, userId);
 
         // 통계 정리가 유저 삭제보다 먼저 일어나야 한다.
-        InOrder inOrder = inOrder(commentService, reviewService, userRepository);
-        inOrder.verify(commentService).hardDeleteByUserId(userId);
-        inOrder.verify(reviewService).cleanupByUserId(userId);
+        InOrder inOrder = inOrder(commentRepository, reviewRepository, userRepository);
+        inOrder.verify(commentRepository).deleteByUserIdAndDecreaseReviewCommentCounts(userId);
+        inOrder.verify(reviewRepository).cleanupByUserId(userId);
         inOrder.verify(userRepository).deleteAllByIdInBatch(List.of(userId));
     }
 
@@ -245,7 +247,7 @@ public class UserServiceTest {
 
         assertThatThrownBy(() -> userService.hardDelete(userId, otherUserId))
                 .isInstanceOf(UserForbiddenException.class);
-        verifyNoInteractions(commentService, reviewService);
+        verifyNoInteractions(commentRepository, reviewRepository);
     }
 
     @Test
@@ -256,7 +258,7 @@ public class UserServiceTest {
 
         assertThatThrownBy(() -> userService.hardDelete(userId, userId))
                 .isInstanceOf(UserNotFoundException.class);
-        verifyNoInteractions(commentService, reviewService);
+        verifyNoInteractions(commentRepository, reviewRepository);
         verify(userRepository, never()).deleteAllByIdInBatch(any());
     }
 
@@ -276,11 +278,11 @@ public class UserServiceTest {
         assertThat(captor.getValue()).isCloseTo(Instant.now().minus(1, ChronoUnit.DAYS), within(1, ChronoUnit.MINUTES));
 
         // 유저마다 댓글·리뷰 정리 후, 마지막에 한 번에 삭제
-        InOrder inOrder = inOrder(commentService, reviewService, userRepository);
-        inOrder.verify(commentService).hardDeleteByUserId(ids.get(0));
-        inOrder.verify(reviewService).cleanupByUserId(ids.get(0));
-        inOrder.verify(commentService).hardDeleteByUserId(ids.get(1));
-        inOrder.verify(reviewService).cleanupByUserId(ids.get(1));
+        InOrder inOrder = inOrder(commentRepository, reviewRepository, userRepository);
+        inOrder.verify(commentRepository).deleteByUserIdAndDecreaseReviewCommentCounts(ids.get(0));
+        inOrder.verify(reviewRepository).cleanupByUserId(ids.get(0));
+        inOrder.verify(commentRepository).deleteByUserIdAndDecreaseReviewCommentCounts(ids.get(1));
+        inOrder.verify(reviewRepository).cleanupByUserId(ids.get(1));
         inOrder.verify(userRepository).deleteAllByIdInBatch(ids);
     }
 
@@ -291,7 +293,7 @@ public class UserServiceTest {
 
         userService.hardDeleteExpired();
 
-        verifyNoInteractions(commentService, reviewService);
+        verifyNoInteractions(commentRepository, reviewRepository);
         verify(userRepository, never()).deleteAllByIdInBatch(any());
     }
 }
