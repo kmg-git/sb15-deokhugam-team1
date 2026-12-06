@@ -131,8 +131,8 @@ public class UserService {
     // 유저를 지우기 전에 통계를 맞추고, 마지막에 유저를 한 번에 지운다.
     private void removeUsers(List<UUID> ids) {
         ids.forEach(id -> {
-            commentRepository.deleteByUserIdReturningComments(id);
-            reviewRepository.cleanupByUserId(id);
+            commentRepository.deleteByUserIdAndDecreaseReviewCommentCounts(id);
+            reviewRepository.cleanupUserData(id);
         });
         userRepository.deleteAllByIdInBatch(ids);
     }
