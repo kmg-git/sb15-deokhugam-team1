@@ -235,7 +235,7 @@ public class UserServiceTest {
         // 통계 정리가 유저 삭제보다 먼저 일어나야 한다.
         InOrder inOrder = inOrder(commentRepository, reviewRepository, userRepository);
         inOrder.verify(commentRepository).deleteByUserIdAndDecreaseReviewCommentCounts(userId);
-        inOrder.verify(reviewRepository).cleanupByUserId(userId);
+        inOrder.verify(reviewRepository).cleanupUserData(userId);
         inOrder.verify(userRepository).deleteAllByIdInBatch(List.of(userId));
     }
 
@@ -280,9 +280,9 @@ public class UserServiceTest {
         // 유저마다 댓글·리뷰 정리 후, 마지막에 한 번에 삭제
         InOrder inOrder = inOrder(commentRepository, reviewRepository, userRepository);
         inOrder.verify(commentRepository).deleteByUserIdAndDecreaseReviewCommentCounts(ids.get(0));
-        inOrder.verify(reviewRepository).cleanupByUserId(ids.get(0));
+        inOrder.verify(reviewRepository).cleanupUserData(ids.get(0));
         inOrder.verify(commentRepository).deleteByUserIdAndDecreaseReviewCommentCounts(ids.get(1));
-        inOrder.verify(reviewRepository).cleanupByUserId(ids.get(1));
+        inOrder.verify(reviewRepository).cleanupUserData(ids.get(1));
         inOrder.verify(userRepository).deleteAllByIdInBatch(ids);
     }
 
