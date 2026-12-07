@@ -22,12 +22,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CommentService {
@@ -45,17 +48,25 @@ public class CommentService {
                 .orElseThrow(() -> new UserNotFoundException(request.userId()));
 
         Comment comment = commentRepository.saveAndFlush(new Comment(review, author, request.content()));
-        review.increaseCommentCount();
+        int updatedReviewRows = reviewRepository.increaseCommentCount(request.reviewId());
+        if (updatedReviewRows == 0) {
+            throw new ReviewNotFoundException(request.reviewId());
+        }
         eventPublisher.publishEvent(new CommentCreatedEvent(
                 review.getId(), review.getUser().getId(), author.getId(), author.getNickname()));
-        return commentMapper.toDto(comment);
+        CommentDto response = commentMapper.toDto(comment);
+        log.info("댓글 생성 완료 commentId={}, reviewId={}, userId={}",
+                comment.getId(), request.reviewId(), request.userId());
+        return response;
     }
 
     @Transactional(readOnly = true)
     public CommentDto find(UUID commentId) {
         Comment comment = commentRepository.findByIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new CommentNotFoundException(commentId));
-        return commentMapper.toDto(comment);
+        CommentDto response = commentMapper.toDto(comment);
+        log.debug("댓글 단건 조회 완료 commentId={}", commentId);
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -82,7 +93,7 @@ public class CommentService {
         Comment last = hasNext ? pageComments.get(pageComments.size() - 1) : null;
 
         // 4. 댓글을 DTO로 변환하고, 커서 위치와 관계없이 해당 리뷰의 삭제되지 않은 댓글 전체 수를 담는다.
-        return new CursorPageResponseCommentDto(
+        CursorPageResponseCommentDto response = new CursorPageResponseCommentDto(
                 pageComments.stream().map(commentMapper::toDto).toList(),
                 last == null ? null : last.getId().toString(),
                 last == null ? null : last.getCreatedAt(),
@@ -90,6 +101,9 @@ public class CommentService {
                 commentRepository.countByReview_IdAndDeletedAtIsNull(reviewId),
                 hasNext
         );
+        log.debug("리뷰 댓글 목록 조회 완료 reviewId={}, resultCount={}, hasNext={}",
+                reviewId, pageComments.size(), hasNext);
+        return response;
     }
 
     private UUID parsePageCursor(String cursor, Instant after) {
@@ -118,16 +132,18 @@ public class CommentService {
         verifyAuthor(comment, requesterId);
         comment.updateContent(request.content());
         commentRepository.flush();
-        return commentMapper.toDto(comment);
+        CommentDto response = commentMapper.toDto(comment);
+        log.info("댓글 수정 완료 commentId={}, requesterId={}", commentId, requesterId);
+        return response;
     }
 
     @Transactional
     public void softDelete(UUID commentId, UUID requesterId) {
         Comment comment = findActiveCommentForUpdate(commentId);
         verifyAuthor(comment, requesterId);
-        Review review = findReviewForUpdate(comment.getReview().getId());
         comment.softDelete();
-        review.decreaseCommentCount();
+        decreaseCommentCount(comment.getReview().getId());
+        log.info("댓글 논리 삭제 완료 commentId={}, requesterId={}", commentId, requesterId);
     }
 
     @Transactional
@@ -136,10 +152,13 @@ public class CommentService {
                 .orElseThrow(() -> new CommentNotFoundException(commentId));
         verifyAuthor(comment, requesterId);
         if (!comment.isDeleted()) {
-            findReviewForUpdate(comment.getReview().getId()).decreaseCommentCount();
+            decreaseCommentCount(comment.getReview().getId());
         }
         commentRepository.delete(comment);
+        log.info("댓글 물리 삭제 완료 commentId={}, requesterId={}", commentId, requesterId);
     }
+
+
 
     private Comment findActiveCommentForUpdate(UUID commentId) {
         return commentRepository.findActiveByIdForUpdate(commentId)
@@ -152,8 +171,11 @@ public class CommentService {
         }
     }
 
-    private Review findReviewForUpdate(UUID reviewId) {
-        return reviewRepository.findByIdForUpdate(reviewId)
-                .orElseThrow(() -> new ReviewNotFoundException(reviewId));
+    private void decreaseCommentCount(UUID reviewId) {
+        int updatedReviewRows = reviewRepository.decreaseCommentCount(reviewId);
+        if (updatedReviewRows == 0) {
+            //변경 후 댓글 수를 비교하는게 아니라 변경된 레코드 수를 비교하는 것임
+            throw new ReviewNotFoundException(reviewId);
+        }
     }
 }

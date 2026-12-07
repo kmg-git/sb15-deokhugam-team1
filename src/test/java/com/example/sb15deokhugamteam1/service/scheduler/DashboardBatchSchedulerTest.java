@@ -52,6 +52,9 @@ class DashboardBatchSchedulerTest {
   private JobRepository jobRepository;
 
   @Mock
+  private DashboardBatchMetrics metrics;
+
+  @Mock
   private DashboardSnapshotDateRepository snapshotDateRepository;
 
   @InjectMocks
@@ -99,8 +102,12 @@ class DashboardBatchSchedulerTest {
   void runAggregation_logsFailureAndContinues(CapturedOutput output) throws Exception {
     // given
     given(jobOperator.start(eq(dashboardRankingJob), any(JobParameters.class)))
-        .willReturn(execution(BatchStatus.FAILED), execution(BatchStatus.COMPLETED));
-
+            .willReturn(
+                    execution(BatchStatus.FAILED),
+                    execution(BatchStatus.COMPLETED),
+                    execution(BatchStatus.COMPLETED),
+                    execution(BatchStatus.COMPLETED)
+            );
     // when
     dashboardBatchScheduler.runAggregation(LocalDate.of(2026, 11, 30));
 

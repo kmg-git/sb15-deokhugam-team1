@@ -41,6 +41,9 @@ class CommentRepositoryTest {
     private CommentRepository commentRepository;
 
     @Autowired
+    private ReviewRepository reviewRepository;
+
+    @Autowired
     private EntityManager entityManager;
 
     private User author;
@@ -60,6 +63,34 @@ class CommentRepositoryTest {
         otherReview = new Review(book, otherAuthor, "Second review", 4);
         entityManager.persist(review);
         entityManager.persist(otherReview);
+    }
+
+    @Test
+    void 회원_댓글을_일괄_삭제하고_활성_댓글만_리뷰별로_차감한다() {
+        // given
+        User otherAuthor = otherReview.getUser();
+        Comment active = commentRepository.save(new Comment(otherReview, author, "Active"));
+        Comment anotherActive = commentRepository.save(new Comment(otherReview, author, "Another active"));
+        Comment deleted = new Comment(otherReview, author, "Already deleted");
+        deleted.softDelete();
+        commentRepository.save(deleted);
+        Comment retained = commentRepository.save(new Comment(otherReview, otherAuthor, "Retained"));
+        for (int i = 0; i < 3; i++) {
+            reviewRepository.increaseCommentCount(otherReview.getId());
+        }
+        flushAndClear();
+
+        // when
+        commentRepository.deleteByUserIdAndDecreaseReviewCommentCounts(author.getId());
+        flushAndClear();
+
+        // then
+        assertThat(commentRepository.findAllById(List.of(
+                active.getId(), anotherActive.getId(), deleted.getId(), retained.getId())))
+                .extracting(Comment::getId)
+                .containsExactly(retained.getId());
+        assertThat(reviewRepository.findById(otherReview.getId()).orElseThrow().getCommentCount())
+                .isEqualTo(1);
     }
 
     @Test

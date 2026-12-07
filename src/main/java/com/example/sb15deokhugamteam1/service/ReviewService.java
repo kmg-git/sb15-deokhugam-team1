@@ -1,3 +1,4 @@
+
 package com.example.sb15deokhugamteam1.service;
 
 import java.time.Instant;
@@ -18,6 +19,9 @@ import com.example.sb15deokhugamteam1.entity.Review;
 import com.example.sb15deokhugamteam1.entity.ReviewLike;
 import com.example.sb15deokhugamteam1.entity.User;
 import com.example.sb15deokhugamteam1.event.ReviewLikedEvent;
+import com.example.sb15deokhugamteam1.exception.book.BookNotFoundException;
+import com.example.sb15deokhugamteam1.exception.user.UserNotFoundException;
+import com.example.sb15deokhugamteam1.exception.review.InvalidReviewInputException;
 import com.example.sb15deokhugamteam1.exception.review.InvalidReviewQueryException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewAlreadyExistsException;
 import com.example.sb15deokhugamteam1.exception.review.ReviewForbiddenException;
@@ -29,24 +33,31 @@ import com.example.sb15deokhugamteam1.repository.ReviewLikeRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewQueryRepository;
 import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
-import jakarta.persistence.EntityNotFoundException;
-import lombok.RequiredArgsConstructor;
+
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ReviewService {
 
+    private static final String ACTIVE_REVIEW_UNIQUE_CONSTRAINT =
+            "uq_reviews_active_book_user";
+
     private final ReviewRepository reviewRepository;
     private final BookRepository bookRepository;
     private final UserRepository userRepository;
     private final ReviewQueryRepository reviewQueryRepository;
     private final ReviewLikeRepository reviewLikeRepository;
-    private final NotificationService notificationService;
+    private final ApplicationEventPublisher eventPublisher;
     private final ReviewCleanupRepository reviewCleanupRepository;
 
     // 리뷰 등록
@@ -56,15 +67,11 @@ public class ReviewService {
         // 삭제되지 않은 사용자 조회
         User user = userRepository.findById(userId)
                 .filter(foundUser -> foundUser.getDeletedAt() == null)
-                .orElseThrow(() ->
-                        new EntityNotFoundException("사용자를 찾을 수 없습니다.")
-                );
+                .orElseThrow(() -> new UserNotFoundException(userId));
 
         // 삭제되지 않은 도서 조회
         Book book = bookRepository.findByIdAndDeletedAtIsNull(request.getBookId())
-                .orElseThrow(() ->
-                        new EntityNotFoundException("도서를 찾을 수 없습니다.")
-                );
+                .orElseThrow(() -> new BookNotFoundException(request.getBookId()));
 
         // 삭제되지 않은 리뷰만 중복 검사
         if (reviewRepository.existsByBook_IdAndUser_IdAndDeletedAtIsNull(
@@ -82,8 +89,18 @@ public class ReviewService {
                 request.getRating()
         );
 
-        // 리뷰 저장
-        Review savedReview = reviewRepository.saveAndFlush(review);
+        // 리뷰 저장 및 DB 중복 제약 조건 예외 처리
+        Review savedReview;
+
+        try {
+            savedReview = reviewRepository.saveAndFlush(review);
+        } catch (DataIntegrityViolationException exception) {
+            if (isActiveReviewUniqueViolation(exception)) {
+                throw new ReviewAlreadyExistsException(book.getId());
+            }
+
+            throw exception;
+        }
 
         // 도서 리뷰 통계 증가
         int updatedCount = bookRepository.increaseReview(
@@ -100,6 +117,23 @@ public class ReviewService {
         return ReviewMapper.toDto(savedReview);
     }
 
+    // 활성 리뷰 중복 제약 조건 위반 여부 확인
+    private boolean isActiveReviewUniqueViolation(Throwable exception) {
+        Throwable cause = exception;
+
+        while (cause != null) {
+            if (cause instanceof ConstraintViolationException violation) {
+                return ACTIVE_REVIEW_UNIQUE_CONSTRAINT.equals(
+                        violation.getConstraintName()
+                );
+            }
+
+            cause = cause.getCause();
+        }
+
+        return false;
+    }
+
     // 리뷰 수정
     @Transactional
     public ReviewDto update(
@@ -112,7 +146,7 @@ public class ReviewService {
                 .orElseThrow(() -> new ReviewNotFoundException(reviewId));
 
         if (request.getContent() == null && request.getRating() == null) {
-            throw new IllegalArgumentException(
+            throw new InvalidReviewInputException(
                     "수정할 내용이나 별점을 하나 이상 입력해야 합니다."
             );
         }
@@ -177,7 +211,7 @@ public class ReviewService {
         // 논리 삭제
         review.softDelete();
 
-        // 통계 감소
+        // 도서 통계 감소
         int updatedCount = bookRepository.decreaseReview(
                 bookId,
                 oldRating
@@ -189,6 +223,7 @@ public class ReviewService {
             );
         }
     }
+
 
     // 리뷰 물리 삭제
     @Transactional
@@ -382,16 +417,17 @@ public class ReviewService {
     @Transactional
     public ReviewLikeDto toggleLike(UUID reviewId, UUID userId) {
 
+        // 동시성 제어를 위해 비관적 락으로 리뷰 조회
         Review review = reviewRepository
                 .findByIdAndDeletedAtIsNullForUpdate(reviewId)
                 .orElseThrow(() -> new ReviewNotFoundException(reviewId));
 
+        // 삭제되지 않은 사용자 조회
         User user = userRepository.findById(userId)
                 .filter(foundUser -> foundUser.getDeletedAt() == null)
-                .orElseThrow(() ->
-                        new EntityNotFoundException("사용자를 찾을 수 없습니다.")
-                );
+                .orElseThrow(() -> new UserNotFoundException(userId));
 
+        // 기존 좋아요 조회
         var existingLike = reviewLikeRepository
                 .findByReview_IdAndUser_Id(reviewId, userId);
 
@@ -401,7 +437,13 @@ public class ReviewService {
 
             // 기존 좋아요 취소
             reviewLikeRepository.delete(existingLike.get());
-            review.decreaseLikeCount();
+
+            // DB에서 리뷰 좋아요 수 직접 감소
+            int updatedCount = reviewRepository.decreaseLikeCount(reviewId);
+
+            if (updatedCount != 1) {
+                throw new ReviewNotFoundException(reviewId);
+            }
 
             liked = false;
 
@@ -411,10 +453,15 @@ public class ReviewService {
             ReviewLike reviewLike = new ReviewLike(review, user);
             reviewLikeRepository.save(reviewLike);
 
-            review.increaseLikeCount();
+            // DB에서 리뷰 좋아요 수 직접 증가
+            int updatedCount = reviewRepository.increaseLikeCount(reviewId);
 
-            // 리뷰 작성자에게 좋아요 알림 생성
-            notificationService.notifyLike(
+            if (updatedCount != 1) {
+                throw new ReviewNotFoundException(reviewId);
+            }
+
+            // 리뷰 좋아요 이벤트 발행
+            eventPublisher.publishEvent(
                     new ReviewLikedEvent(
                             review.getId(),
                             review.getUser().getId(),
@@ -426,7 +473,6 @@ public class ReviewService {
             liked = true;
         }
 
-        // 좋아요 등록과 취소 모두 DTO 반환
         return new ReviewLikeDto(reviewId, userId, liked);
     }
 }

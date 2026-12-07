@@ -9,11 +9,14 @@ import com.example.sb15deokhugamteam1.exception.user.DuplicateUserEmailException
 import com.example.sb15deokhugamteam1.exception.user.LoginFailedException;
 import com.example.sb15deokhugamteam1.exception.user.UserForbiddenException;
 import com.example.sb15deokhugamteam1.exception.user.UserNotFoundException;
+import com.example.sb15deokhugamteam1.repository.CommentRepository;
+import com.example.sb15deokhugamteam1.repository.ReviewRepository;
 import com.example.sb15deokhugamteam1.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -21,13 +24,17 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 public class UserServiceTest {
@@ -37,6 +44,12 @@ public class UserServiceTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private ReviewRepository reviewRepository;
+
+    @Mock
+    private CommentRepository commentRepository;
 
     @InjectMocks
     private UserService userService;
@@ -212,15 +225,18 @@ public class UserServiceTest {
     /** 물리 삭제 테스트 **/
 
     @Test
-    @DisplayName(value = "본인이면 물리 삭제된다")
+    @DisplayName(value = "본인이면 댓글·리뷰 데이터를 먼저 정리하고 물리 삭제된다")
     void hard_delete_success() {
         UUID userId = UUID.randomUUID();
-        User user = new User("test@test.com", "seok0630", "hashed");
-        given(userRepository.findById(userId)).willReturn(Optional.of(user));
+        given(userRepository.existsById(userId)).willReturn(true);
 
         userService.hardDelete(userId, userId);
 
-        verify(userRepository).delete(user);
+        // 통계 정리가 유저 삭제보다 먼저 일어나야 한다.
+        InOrder inOrder = inOrder(commentRepository, reviewRepository, userRepository);
+        inOrder.verify(commentRepository).deleteByUserIdAndDecreaseReviewCommentCounts(userId);
+        inOrder.verify(reviewRepository).cleanupUserData(userId);
+        inOrder.verify(userRepository).deleteAllByIdInBatch(List.of(userId));
     }
 
     @Test
@@ -231,28 +247,53 @@ public class UserServiceTest {
 
         assertThatThrownBy(() -> userService.hardDelete(userId, otherUserId))
                 .isInstanceOf(UserForbiddenException.class);
+        verifyNoInteractions(commentRepository, reviewRepository);
     }
 
     @Test
     @DisplayName(value = "없는 유저를 물리 삭제하면 예외")
     void hard_delete_not_found() {
         UUID userId = UUID.randomUUID();
-        given(userRepository.findById(userId)).willReturn(Optional.empty());
+        given(userRepository.existsById(userId)).willReturn(false);
 
         assertThatThrownBy(() -> userService.hardDelete(userId, userId))
                 .isInstanceOf(UserNotFoundException.class);
+        verifyNoInteractions(commentRepository, reviewRepository);
+        verify(userRepository, never()).deleteAllByIdInBatch(any());
     }
 
     /** 스케줄러 테스트 **/
 
     @Test
-    @DisplayName(value = "논리 삭제 후 1일이 지난 유저를 지운다")
+    @DisplayName(value = "논리 삭제 후 1일이 지난 유저마다 데이터를 정리하고 한 번에 지운다")
     void hard_delete_expired() {
+        List<UUID> ids = List.of(UUID.randomUUID(), UUID.randomUUID());
+        given(userRepository.findIdsByDeletedAtBefore(any())).willReturn(ids);
+
         userService.hardDeleteExpired();
 
         // 저장소에 넘긴 시각이 (오차 1분 추가하고) 지금으로 부터 1일 전 인지 본다.
         ArgumentCaptor<Instant> captor = ArgumentCaptor.forClass(Instant.class);
-        verify(userRepository).deleteByDeletedAtBefore(captor.capture());
+        verify(userRepository).findIdsByDeletedAtBefore(captor.capture());
         assertThat(captor.getValue()).isCloseTo(Instant.now().minus(1, ChronoUnit.DAYS), within(1, ChronoUnit.MINUTES));
+
+        // 유저마다 댓글·리뷰 정리 후, 마지막에 한 번에 삭제
+        InOrder inOrder = inOrder(commentRepository, reviewRepository, userRepository);
+        inOrder.verify(commentRepository).deleteByUserIdAndDecreaseReviewCommentCounts(ids.get(0));
+        inOrder.verify(reviewRepository).cleanupUserData(ids.get(0));
+        inOrder.verify(commentRepository).deleteByUserIdAndDecreaseReviewCommentCounts(ids.get(1));
+        inOrder.verify(reviewRepository).cleanupUserData(ids.get(1));
+        inOrder.verify(userRepository).deleteAllByIdInBatch(ids);
+    }
+
+    @Test
+    @DisplayName(value = "물리 삭제 대상이 없으면 아무것도 하지 않는다")
+    void hard_delete_expired_empty() {
+        given(userRepository.findIdsByDeletedAtBefore(any())).willReturn(List.of());
+
+        userService.hardDeleteExpired();
+
+        verifyNoInteractions(commentRepository, reviewRepository);
+        verify(userRepository, never()).deleteAllByIdInBatch(any());
     }
 }

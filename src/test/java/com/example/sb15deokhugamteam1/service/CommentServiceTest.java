@@ -183,6 +183,7 @@ class CommentServiceTest {
         when(author.getNickname()).thenReturn("reader");
         when(userRepository.findByIdAndDeletedAtIsNull(authorId)).thenReturn(Optional.of(author));
         when(commentRepository.saveAndFlush(any(Comment.class))).thenReturn(comment);
+        when(reviewRepository.increaseCommentCount(reviewId)).thenReturn(1);
 
         // when
         CommentDto result = commentService.create(createRequest);
@@ -197,7 +198,7 @@ class CommentServiceTest {
                 () -> assertEquals(originalContent, saved.getContent()),
                 () -> assertEquals(expected, result)
         );
-        verify(review).increaseCommentCount();
+        verify(reviewRepository).increaseCommentCount(reviewId);
         verify(eventPublisher).publishEvent(new CommentCreatedEvent(reviewId, reviewAuthorId, authorId, "reader"));
     }
 
@@ -318,7 +319,7 @@ class CommentServiceTest {
         // given
         UUID reviewId = UUID.randomUUID();
         Review review = comment.getReview();
-        when(reviewRepository.findByIdForUpdate(reviewId)).thenReturn(Optional.of(review));
+        when(reviewRepository.decreaseCommentCount(reviewId)).thenReturn(1);
         when(review.getId()).thenReturn(reviewId);
 
         // when
@@ -327,7 +328,7 @@ class CommentServiceTest {
         // then
         assertNotNull(comment.getDeletedAt());
         verify(commentRepository, never()).delete(comment);
-        verify(review).decreaseCommentCount();
+        verify(reviewRepository).decreaseCommentCount(reviewId);
     }
 
     @Test
@@ -366,7 +367,7 @@ class CommentServiceTest {
         // given
         UUID reviewId = UUID.randomUUID();
         Review review = comment.getReview();
-        when(reviewRepository.findByIdForUpdate(reviewId)).thenReturn(Optional.of(review));
+        when(reviewRepository.decreaseCommentCount(reviewId)).thenReturn(1);
         when(review.getId()).thenReturn(reviewId);
 
         // when
@@ -374,7 +375,7 @@ class CommentServiceTest {
 
         // then
         verify(commentRepository).delete(comment);
-        verify(review).decreaseCommentCount();
+        verify(reviewRepository).decreaseCommentCount(reviewId);
     }
 
     @Test
@@ -414,14 +415,16 @@ class CommentServiceTest {
         UUID reviewId = UUID.randomUUID();
         Review review = comment.getReview();
         when(review.getId()).thenReturn(reviewId);
-        when(reviewRepository.findByIdForUpdate(reviewId)).thenReturn(Optional.of(review));
+        when(reviewRepository.decreaseCommentCount(reviewId)).thenReturn(1);
 
         // when
         commentService.softDelete(commentId, authorId);
         commentService.hardDelete(commentId, authorId);
 
         // then
-        verify(review).decreaseCommentCount();
+        verify(reviewRepository).decreaseCommentCount(reviewId);
         verify(commentRepository).delete(comment);
     }
+
+
 }
