@@ -56,7 +56,7 @@
 <!-- ![회원가입·로그인 시연](docs/images/member-user.gif) -->
 
 - **회원가입과 로그인**
-  - `POST /api/users`: 이메일 중복 검사, 닉네임 2~20자, 비밀번호(영문·숫자·특수문자 8~20자) 검증
+  - `POST /api/users`: 이메일 중복 검사, 닉네임 2~20자, 비밀번호(영문·숫자·특수문자) 검증
   - 비밀번호는 BCrypt 해시로 저장, `POST /api/users/login`에서 해시 비교
 - **사용자 정보 조회와 수정**
   - `GET /api/users/{userId}`, `PATCH /api/users/{userId}`(닉네임 수정)
@@ -316,7 +316,7 @@ erDiagram
 
 ## 구현 홈페이지
 
-[서비스 접속](https://example.com)
+[서비스 접속](http://15.165.43.222:8080/)
 
 ---
 
